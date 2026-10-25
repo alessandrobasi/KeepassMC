@@ -6,8 +6,7 @@ import it.alessandrobasi.keepassmc.client.config.group.GroupAnnotation;
 import it.alessandrobasi.keepassmc.client.util.AnnotationSearch;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
-import net.minecraft.text.Text;
-
+import net.minecraft.network.chat.Component;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
@@ -31,8 +30,8 @@ public enum CategorySection {
 
     public ConfigCategory.Builder getCategoryBuilder() {
         return ConfigCategory.createBuilder()
-            .name(Text.of(this.getName()))
-            .tooltip(Text.of(this.getTooltip()));
+            .name(Component.nullToEmpty(this.getName()))
+            .tooltip(Component.nullToEmpty(this.getTooltip()));
     }
 
     public List<Class<AbstGroup>> getGroups() {

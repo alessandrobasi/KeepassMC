@@ -7,7 +7,7 @@ import it.alessandrobasi.keepassmc.client.config.Config;
 import it.alessandrobasi.keepassmc.client.config.category.CategoryAnnotation;
 import it.alessandrobasi.keepassmc.client.config.category.CategorySection;
 import it.alessandrobasi.keepassmc.client.keepass.KeepassConnection;
-import net.minecraft.text.Text;
+import net.minecraft.network.chat.Component;
 
 @CategoryAnnotation(categoria = CategorySection.General)
 @GroupAnnotation(name = "Main settings", order = 0)
@@ -15,7 +15,7 @@ public class GeneralGroup extends AbstGroup {
 
     public GeneralGroup() {
         options.add(LabelOption.create(
-            Text.of("KeePass Connection: %s \n"
+            Component.nullToEmpty("KeePass Connection: %s \n"
                 .formatted(
                     (KeepassConnection.getInstance().isAvailable()) ? "§aConnected§r": "§cNot connected§r"
                 )
@@ -23,22 +23,34 @@ public class GeneralGroup extends AbstGroup {
         ));
 
         options.add(ButtonOption.createBuilder()
-            .name(Text.of("Connect to KeePass"))
-            .description(OptionDescription.of(Text.of("")))
+            .name(Component.nullToEmpty("Connect to KeePass"))
+            .description(OptionDescription.of(Component.nullToEmpty("")))
             .action((yaclScreen, thisOption) -> KeepassConnection.getInstance().connect())
             .build()
         );
 
-        options.add(ListOption.<String>createBuilder()
-            .name(Text.of("Login commands"))
+        options.add(Option.<Boolean>createBuilder()
+            .name(Component.nullToEmpty("Auto submit login/register dialogs"))
+            .description(OptionDescription.of(Component.nullToEmpty("After filling the password, press the confirm button of the server dialog automatically")))
             .binding(
+                Config.HANDLER.defaults().autoSubmitDialog,
+                () -> Config.HANDLER.instance().autoSubmitDialog,
+                (z) -> Config.HANDLER.instance().autoSubmitDialog = z
+            )
+            .controller(BooleanControllerBuilder::create)
+            .build()
+        );
+
+        /*options.add(ListOption.<String>createBuilder()
+            .name(Text.of("Login commands"))
+            .binding(Binding.generic(
                 Config.HANDLER.defaults().loginCommand,
                 () -> Config.HANDLER.instance().loginCommand,
                 (z) -> Config.HANDLER.instance().loginCommand = z
-            )
+            ))
             .controller(StringControllerBuilder::create) // usual controllers, passed to every entry
             .initial("") // when adding a new entry to the list, this is the initial value it has
             .build()
-        );
+        );*/
     }
 }

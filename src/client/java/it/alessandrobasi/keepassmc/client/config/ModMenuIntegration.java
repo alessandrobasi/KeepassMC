@@ -6,11 +6,10 @@ import dev.isxander.yacl3.api.ConfigCategory;
 import dev.isxander.yacl3.api.YetAnotherConfigLib;
 import it.alessandrobasi.keepassmc.client.config.category.CategorySection;
 import it.alessandrobasi.keepassmc.client.config.group.AbstGroup;
-import net.minecraft.text.Text;
-
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import net.minecraft.network.chat.Component;
 
 
 public class ModMenuIntegration implements ModMenuApi {
@@ -28,7 +27,7 @@ public class ModMenuIntegration implements ModMenuApi {
             .toList();
 
         YetAnotherConfigLib.Builder builder = YetAnotherConfigLib.createBuilder()
-            .title(Text.literal("KeepassMC Settings"))
+            .title(Component.literal("KeepassMC Settings"))
             .save(Config.HANDLER::save);
 
         // iterate through Enum category

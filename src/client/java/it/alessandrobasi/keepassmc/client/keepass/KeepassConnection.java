@@ -2,14 +2,13 @@ package it.alessandrobasi.keepassmc.client.keepass;
 
 import it.alessandrobasi.keepassmc.client.KeepassmcClient;
 import it.alessandrobasi.keepassmc.client.config.Config;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ServerInfo;
-import net.minecraft.client.toast.SystemToast;
-import net.minecraft.text.Text;
 import org.purejava.KeepassProxyAccess;
-import org.purejava.KeepassProxyAccessException;
 
 import java.util.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.toasts.SystemToast;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.network.chat.Component;
 
 public class KeepassConnection {
     private static KeepassConnection instance = null;
@@ -29,10 +28,10 @@ public class KeepassConnection {
         if(!kpa.connect()) {
             // notiy the user that no connection is possibile
             KeepassmcClient.LOGGER.warn("Keepass not open");
-            MinecraftClient.getInstance().getToastManager().add(
-                new SystemToast(SystemToast.Type.PERIODIC_NOTIFICATION,
-                    Text.of("Keepass not started"),
-                    Text.of("Please verfy that keepass is open")));
+            Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.toastManager().addToast(
+                new SystemToast(SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
+                    Component.nullToEmpty("Keepass not started"),
+                    Component.nullToEmpty("Please verfy that keepass is open"))));
             return;
         }
 
@@ -41,10 +40,10 @@ public class KeepassConnection {
         if(Objects.equals(Config.HANDLER.instance().KeePassID, "") ||
             Objects.equals(Config.HANDLER.instance().KeePassKey, "")) {
             KeepassmcClient.LOGGER.warn("Keepass not synced");
-            MinecraftClient.getInstance().getToastManager().add(
-                new SystemToast(SystemToast.Type.PERIODIC_NOTIFICATION,
-                    Text.of("Keepass not synced"),
-                    Text.of("Please open KeepassMC settings to sync")));
+            Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.toastManager().addToast(
+                new SystemToast(SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
+                    Component.nullToEmpty("Keepass not synced"),
+                    Component.nullToEmpty("Please open KeepassMC settings to sync"))));
             return;
         }
 
@@ -53,11 +52,11 @@ public class KeepassConnection {
             // if connection is not valid notify the user and clear stored keys
             KeepassmcClient.LOGGER.warn("previous keys for keepass were not correct");
 
-            MinecraftClient.getInstance().getToastManager().add(
-                new SystemToast(SystemToast.Type.PERIODIC_NOTIFICATION,
-                    Text.of("Invalid shared key"),
-                    Text.of("Retry a new connection"))
-            );
+            Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.toastManager().addToast(
+                new SystemToast(SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
+                    Component.nullToEmpty("Invalid shared key"),
+                    Component.nullToEmpty("Retry a new connection"))
+            ));
 
             Config.HANDLER.instance().KeePassID = "";
             Config.HANDLER.instance().KeePassKey = "";
@@ -66,10 +65,10 @@ public class KeepassConnection {
         }
 
         // if it's all ok notify the user
-        MinecraftClient.getInstance().getToastManager().add(
-            new SystemToast(SystemToast.Type.PERIODIC_NOTIFICATION,
-                Text.of("Keepass connected"),
-                Text.of("Have a nice game :D")));
+        Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.toastManager().addToast(
+            new SystemToast(SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
+                Component.nullToEmpty("Keepass connected"),
+                Component.nullToEmpty("Have a nice game :D"))));
 
     }
 
@@ -129,27 +128,27 @@ public class KeepassConnection {
         // check if connection is ok
         if(!checkKey()){
             KeepassmcClient.LOGGER.warn("No connection to Keepass");
-            MinecraftClient.getInstance().getToastManager().add(
-                new SystemToast(SystemToast.Type.PERIODIC_NOTIFICATION,
-                    Text.of("No connection to Keepass"),
-                    Text.of("Please open KeepassMC settings and perform a sync")));
+            Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.toastManager().addToast(
+                new SystemToast(SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
+                    Component.nullToEmpty("No connection to Keepass"),
+                    Component.nullToEmpty("Please open KeepassMC settings and perform a sync"))));
             return Optional.empty();
         }
 
-        ServerInfo server = MinecraftClient.getInstance().getCurrentServerEntry();
+        ServerData server = Minecraft.getInstance().getCurrentServer();
 
         // check if the user is in a server
         if(Objects.isNull(server)) {
             KeepassmcClient.LOGGER.warn("Not in a multiplayer server");
-            MinecraftClient.getInstance().getToastManager().add(
-                new SystemToast(SystemToast.Type.PERIODIC_NOTIFICATION,
-                    Text.of("Not in a multiplayer server"),
-                    Text.of("Please use this function to a multiplayer server")));
+            Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.toastManager().addToast(
+                new SystemToast(SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
+                    Component.nullToEmpty("Not in a multiplayer server"),
+                    Component.nullToEmpty("Please use this function to a multiplayer server"))));
             return Optional.empty();
         }
 
         // get server address (dns/ip)
-        String serverAddress = server.address;
+        String serverAddress = server.ip;
         KeepassmcClient.LOGGER.warn(serverAddress);
         //String serverName = "%s %s".formatted(server.name, serverAddress);
 
@@ -192,19 +191,19 @@ public class KeepassConnection {
     // return true if a new password is generated  and can continue with login
     public boolean createPassword() {
 
-        ServerInfo server = MinecraftClient.getInstance().getCurrentServerEntry();
+        ServerData server = Minecraft.getInstance().getCurrentServer();
         // check if the user is in a server
         if(Objects.isNull(server)) {
             KeepassmcClient.LOGGER.warn("Not in a multiplayer server");
-            MinecraftClient.getInstance().getToastManager().add(
-                new SystemToast(SystemToast.Type.PERIODIC_NOTIFICATION,
-                    Text.of("Not in a multiplayer server"),
-                    Text.of("Please use this function to a multiplayer server")));
+            Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.toastManager().addToast(
+                new SystemToast(SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
+                    Component.nullToEmpty("Not in a multiplayer server"),
+                    Component.nullToEmpty("Please use this function to a multiplayer server"))));
             return false;
         }
 
         // get server address (dns/ip)
-        String serverAddress = server.address;
+        String serverAddress = server.ip;
         String serverName = "%s %s".formatted(server.name, serverAddress);
 
 
@@ -216,7 +215,7 @@ public class KeepassConnection {
             return false;
         }
 
-        String playerName = MinecraftClient.getInstance().getGameProfile().name();
+        String playerName = Minecraft.getInstance().getGameProfile().name();
 
         // save in keepass as new entry
         kpa.setLogin("minecraft://"+serverAddress, "", serverName, playerName, newPassword, null, null, null);
