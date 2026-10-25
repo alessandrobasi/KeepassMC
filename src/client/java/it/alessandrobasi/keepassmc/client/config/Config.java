@@ -41,6 +41,9 @@ public class Config {
     public boolean autoSubmitDialog = false;
 
     @SerialEntry
+    public String keepassGroup = "Minecraft";
+
+    @SerialEntry
     public String KeePassID = "";
 
     @SerialEntry

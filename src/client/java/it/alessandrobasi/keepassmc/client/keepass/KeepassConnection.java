@@ -149,43 +149,26 @@ public class KeepassConnection {
 
         // get server address (dns/ip)
         String serverAddress = server.ip;
-        KeepassmcClient.LOGGER.warn(serverAddress);
-        //String serverName = "%s %s".formatted(server.name, serverAddress);
+        KeepassmcClient.LOGGER.debug(serverAddress);
 
-        // get login object from keepass
-        Map<String, Object> pass = Map.of();
-        Integer passcount = 0;
+        return getPlayerEntry(serverAddress).map(e -> (String) e.get("password"));
+    }
 
-        try {
-            pass = kpa.getLogins("minecraft://"+serverAddress, "", false, getKeyMap());
-            // get password count
-            passcount = Integer.valueOf(pass.get("count").toString());
+    // keepass entry of the current player for the server, the same server can have several accounts
+    @SuppressWarnings("unchecked")
+    private Optional<Map<String, Object>> getPlayerEntry(String serverAddress) {
 
-            KeepassmcClient.LOGGER.warn(pass.get("count").toString());
-        }
-        catch (Exception e) {
-            return Optional.empty();
-        }
+        // empty map when keepass has no logins or on error
+        Map<String, Object> pass = kpa.getLogins("minecraft://"+serverAddress, "", false, getKeyMap());
 
-        /*if(pass.isEmpty()) {
-            // create password for the server
-            if(!createPassword()) return Optional.empty();
+        if(!(pass.get("entries") instanceof List<?> entries)) return Optional.empty();
 
-            // re-get passwords
-            pass = kpa.getLogins("minecraft://"+serverAddress, "", false, getKeyMap());
-        }*/
+        String playerName = Minecraft.getInstance().getGameProfile().name();
 
-        if(pass.isEmpty()) {
-            return Optional.empty();
-        }
-
-        // get password entries
-        ArrayList<Map<String, String>> entries = (ArrayList<Map<String, String>>) pass.get("entries");
-
-        // assert all the entries are equal to expected size
-        assert passcount == entries.size();
-
-        return Optional.ofNullable(entries.getFirst().get("password"));
+        return entries.stream()
+            .map(e -> (Map<String, Object>) e)
+            .filter(e -> playerName.equals(e.get("login")))
+            .findFirst();
     }
 
     // return true if a new password is generated  and can continue with login
@@ -217,8 +200,19 @@ public class KeepassConnection {
 
         String playerName = Minecraft.getInstance().getGameProfile().name();
 
-        // save in keepass as new entry
-        kpa.setLogin("minecraft://"+serverAddress, "", serverName, playerName, newPassword, null, null, null);
+        // blank group name: keepass default group
+        String groupName = Config.HANDLER.instance().keepassGroup.isBlank() ? null : Config.HANDLER.instance().keepassGroup;
+
+        // returns the existing group if already there, empty map on error (keepass default group)
+        String groupUuid = Objects.isNull(groupName) ? null : kpa.createNewGroup(groupName).get("uuid");
+
+        // update the player's entry instead of adding a duplicate
+        String entryUuid = getPlayerEntry(serverAddress).map(e -> (String) e.get("uuid")).orElse(null);
+
+        if(!kpa.setLogin("minecraft://"+serverAddress, "", serverName, playerName, newPassword, groupName, groupUuid, entryUuid)) {
+            KeepassmcClient.LOGGER.error("KeepassMC was unable to save the password");
+            return false;
+        }
         return true;
     }
 

@@ -41,6 +41,18 @@ public class GeneralGroup extends AbstGroup {
             .build()
         );
 
+        options.add(Option.<String>createBuilder()
+            .name(Component.nullToEmpty("KeePass folder"))
+            .description(OptionDescription.of(Component.nullToEmpty("Folder where new passwords are saved, use / for subfolders (e.g. Games/Minecraft). Empty: KeePassXC default folder")))
+            .binding(
+                Config.HANDLER.defaults().keepassGroup,
+                () -> Config.HANDLER.instance().keepassGroup,
+                (z) -> Config.HANDLER.instance().keepassGroup = z
+            )
+            .controller(StringControllerBuilder::create)
+            .build()
+        );
+
         /*options.add(ListOption.<String>createBuilder()
             .name(Text.of("Login commands"))
             .binding(Binding.generic(
