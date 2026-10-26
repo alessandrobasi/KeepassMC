@@ -68,13 +68,14 @@ dependencies {
     compileOnly "org.projectlombok:lombok:${project.lombok_version}"
     annotationProcessor "org.projectlombok:lombok:${project.lombok_version}"
 
-    // refections
-    implementation 'org.reflections:reflections:0.10.2'
-    include 'org.reflections:reflections:0.10.2'
-
     // keepass proxy
-    implementation 'org.purejava:keepassxc-proxy-access:1.3.0'
-    include 'org.purejava:keepassxc-proxy-access:1.3.0'
+    implementation 'org.purejava:keepassxc-proxy-access:1.3.2'
+    include 'org.purejava:keepassxc-proxy-access:1.3.2'
+
+    // include is not transitive: bundle the runtime deps Minecraft doesn't ship
+    // (slf4j and commons-lang3 come with the game), check with: gradlew dependencies --configuration clientRuntimeClasspath
+    include 'org.purejava:tweetnacl-java:1.1.3'
+    include 'org.json:json:20260522'
 }
 
 processResources {

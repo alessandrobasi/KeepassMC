@@ -43,6 +43,7 @@ public class Config {
     @SerialEntry
     public String keepassGroup = "Minecraft";
 
+    // keepassxc association, saved here instead of the library's file in %AppData%
     @SerialEntry
     public String KeePassID = "";
 
