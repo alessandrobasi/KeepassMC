@@ -4,7 +4,9 @@
   "package": "it.alessandrobasi.keepassmc.mixin.client",
   "compatibilityLevel": "JAVA_25",
   "client": [
-    "DialogScreenMixin"
+    "ClientCommonPacketListenerImplMixin",
+    "DialogScreenMixin",
+    "MinecraftMixin"
   ],
   "injectors": {
     "defaultRequire": 1

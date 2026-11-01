@@ -6,6 +6,8 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.network.Connection;
+import it.alessandrobasi.keepassmc.mixin.client.MinecraftMixin;
 import java.util.Timer;
 import java.util.TimerTask;
 
@@ -20,11 +22,16 @@ public class ServerJoinEvent implements ClientPlayConnectionEvents.Join {
 
     private static TimerTask task = null;
 
+    // connection where login/register was handled by a dialog, the same object survives configuration -> play
+    private static volatile Connection dialogConnection = null;
+
     @Override
     public void onPlayReady(ClientPacketListener handler, PacketSender sender, Minecraft client) {
 
         KeepassmcClient.LOGGER.warn("new join server");
         cancel();
+        // dialog shown in the configuration phase, before the join: don't watch the chat
+        if(handler.getConnection() == dialogConnection) return;
         newlyjoined = true;
         task = new TimerTask() {
             @Override
@@ -40,5 +47,12 @@ public class ServerJoinEvent implements ClientPlayConnectionEvents.Join {
     public static void cancel() {
         newlyjoined = false;
         if(task != null) task.cancel();
+    }
+
+    // the dialog handles login/register, ignore /login and /register in chat for this connection
+    public static void dialogHandled() {
+        cancel();
+        Minecraft mc = Minecraft.getInstance();
+        dialogConnection = mc.getConnection() != null ? mc.getConnection().getConnection() : ((MinecraftMixin) mc).keepassmc$getPendingConnection();
     }
 }

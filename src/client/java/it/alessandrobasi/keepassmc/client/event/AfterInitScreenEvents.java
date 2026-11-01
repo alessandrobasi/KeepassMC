@@ -61,6 +61,9 @@ public class AfterInitScreenEvents implements ScreenEvents.AfterInit {
 
             handledDialog = screen;
 
+            // the dialog handles login/register, ignore /login and /register messages in chat
+            ServerJoinEvent.dialogHandled();
+
             // keepass calls block (the generator waits for the user), keep them off the render thread
             Thread threadDialog = new Thread(() -> processDialog(screen, inputs));
             threadDialog.setDaemon(true);

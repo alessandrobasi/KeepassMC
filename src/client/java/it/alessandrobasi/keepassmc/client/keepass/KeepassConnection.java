@@ -2,6 +2,9 @@ package it.alessandrobasi.keepassmc.client.keepass;
 
 import it.alessandrobasi.keepassmc.client.KeepassmcClient;
 import it.alessandrobasi.keepassmc.client.config.Config;
+import it.alessandrobasi.keepassmc.mixin.client.ClientCommonPacketListenerImplMixin;
+import it.alessandrobasi.keepassmc.mixin.client.MinecraftMixin;
+import net.minecraft.network.Connection;
 import org.purejava.KeepassProxyAccess;
 
 import java.beans.PropertyChangeEvent;
@@ -155,6 +158,14 @@ public class KeepassConnection {
     // current multiplayer server, notify the user when not in one
     private Optional<ServerData> currentServer() {
         ServerData server = Minecraft.getInstance().getCurrentServer();
+
+        // configuration phase (e.g. a login dialog before the world loads): getCurrentServer is still null
+        if(Objects.isNull(server)
+            && ((MinecraftMixin) Minecraft.getInstance()).keepassmc$getPendingConnection() instanceof Connection pending
+            && pending.getPacketListener() instanceof ClientCommonPacketListenerImplMixin listener) {
+            server = listener.keepassmc$getServerData();
+        }
+
         if(Objects.isNull(server)) {
             KeepassmcClient.LOGGER.warn("Not in a multiplayer server");
             toast("Not in a multiplayer server", "Please use this function to a multiplayer server");
