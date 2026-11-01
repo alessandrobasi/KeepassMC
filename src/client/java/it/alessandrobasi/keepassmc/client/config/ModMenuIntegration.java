@@ -22,38 +22,41 @@ public class ModMenuIntegration implements ModMenuApi {
             Config.HANDLER.save();
 
 
-        List<CategorySection> categories = Arrays.stream(CategorySection.values())
-            .sorted(Comparator.comparingInt(CategorySection::getOrdinal))
-            .toList();
+        // mod menu calls this method only once at game start: build the screen when it opens,
+        // otherwise options like the keepass connection label keep the startup values
+        return parentScreen -> {
+            List<CategorySection> categories = Arrays.stream(CategorySection.values())
+                .sorted(Comparator.comparingInt(CategorySection::getOrdinal))
+                .toList();
 
-        YetAnotherConfigLib.Builder builder = YetAnotherConfigLib.createBuilder()
-            .title(Component.literal("KeepassMC Settings"))
-            .save(Config.HANDLER::save);
+            YetAnotherConfigLib.Builder builder = YetAnotherConfigLib.createBuilder()
+                .title(Component.literal("KeepassMC Settings"))
+                .save(Config.HANDLER::save);
 
-        // iterate through Enum category
-        for (CategorySection category : categories) {
+            // iterate through Enum category
+            for (CategorySection category : categories) {
 
-            // create a category builder
-            ConfigCategory.Builder catbuilder = category.getCategoryBuilder();
+                // create a category builder
+                ConfigCategory.Builder catbuilder = category.getCategoryBuilder();
 
-            // get group options
-            List<Class<AbstGroup>> orderedGroup = category.getGroups();
+                // get group options
+                List<Class<AbstGroup>> orderedGroup = category.getGroups();
 
-            // for each ordered group create the instance and insert it in the current category
-            for (Class<AbstGroup> aClass : orderedGroup) {
+                // for each ordered group create the instance and insert it in the current category
+                for (Class<AbstGroup> aClass : orderedGroup) {
 
-                try {
-                    catbuilder.group(aClass.newInstance());
-                } catch (Exception e) {
-                    throw new RuntimeException(e);
+                    try {
+                        catbuilder.group(aClass.newInstance());
+                    } catch (Exception e) {
+                        throw new RuntimeException(e);
+                    }
                 }
+
+                // add the category in the main builder
+                builder.category(catbuilder.build());
             }
 
-            // add the category in the main builder
-            builder.category(catbuilder.build());
-        }
-
-
-        return parentScreen -> builder.build().generateScreen(parentScreen);
+            return builder.build().generateScreen(parentScreen);
+        };
     }
 }

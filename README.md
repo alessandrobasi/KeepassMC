@@ -5,7 +5,7 @@ For now only chat based login/register.
 
 
 ## Supported Platforms
-Mod Menu is currently available for Fabric for 1.21.10, probably with some changes it can also be ported on other loaders.
+Mod Menu is currently available for Fabric for 26.3, probably with some changes it can also be ported on other loaders.
 
 
 ## Development
