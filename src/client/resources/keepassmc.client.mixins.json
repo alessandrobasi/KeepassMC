@@ -5,8 +5,7 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "ClientCommonPacketListenerImplMixin",
-    "DialogScreenMixin",
-    "MinecraftMixin"
+    "DialogScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 1

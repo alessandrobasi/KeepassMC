@@ -7,7 +7,6 @@ import it.alessandrobasi.keepassmc.client.util.StrArgChecker;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.toasts.SystemToast;
-import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.chat.Component;
 import java.util.*;
@@ -30,11 +29,11 @@ public class ChatReceiveMsgEvent implements ClientReceiveMessageEvents.Game {
 
         KeepassmcClient.LOGGER.debug(msg_list.toString());
 
-        boolean matchlogin = words.stream().anyMatch(Config.HANDLER.instance().loginCommand::contains);
-        boolean matchregister = words.stream().anyMatch(Config.HANDLER.instance().registerCommand::contains);
+        // position in the message of the first login/register command from the config, -1 if none
+        int loginIndex = indexOfAny(words, Config.HANDLER.instance().loginCommand);
+        int registerIndex = indexOfAny(words, Config.HANDLER.instance().registerCommand);
 
-
-        if(!matchlogin && !matchregister) return;
+        if(loginIndex < 0 && registerIndex < 0) return;
 
         ServerJoinEvent.cancel();
 
@@ -45,9 +44,10 @@ public class ChatReceiveMsgEvent implements ClientReceiveMessageEvents.Game {
         Thread threadPasswordPrompt = new Thread(() -> {
 
             // a message with both commands: a saved password means the account already exists
-            if(matchlogin && processLogin(handler, !matchregister)) return;
+            // reply with the command the server printed (e.g. "/l"), not a fixed "login"
+            if(loginIndex >= 0 && processLogin(handler, commandName(words.get(loginIndex)), registerIndex < 0)) return;
 
-            if(matchregister) processRegister(handler, msg_list, words);
+            if(registerIndex >= 0) processRegister(handler, msg_list, registerIndex, commandName(words.get(registerIndex)));
 
         });
 
@@ -57,8 +57,25 @@ public class ChatReceiveMsgEvent implements ClientReceiveMessageEvents.Game {
     }
 
 
+    private static int indexOfAny(List<String> words, List<String> commands) {
+        for(int i = 0; i < words.size(); i++) {
+            if(commands.contains(words.get(i))) return i;
+        }
+        return -1;
+    }
+
+    // "/login" -> "login": sendCommand wants it without the slash
+    private static String commandName(String word) {
+        return word.startsWith("/") ? word.substring(1) : word;
+    }
+
+    // command used when there is no server hint (/keepassmc login|register): the first one in the config list
+    public static String defaultCommand(List<String> commands, String fallback) {
+        return commands.isEmpty() ? fallback : commandName(commands.getFirst());
+    }
+
     // return true if the login command was sent
-    private boolean processLogin(ClientPacketListener handler, boolean notifyMissing) {
+    public static boolean processLogin(ClientPacketListener handler, String command, boolean notifyMissing) {
 
         Optional<String> pass = KeepassConnection.getInstance().getServerPassword();
 
@@ -72,14 +89,13 @@ public class ChatReceiveMsgEvent implements ClientReceiveMessageEvents.Game {
             return false;
         }
 
-        sendCommand(handler, "login %s".formatted(pass.get()));
+        sendCommand(handler, "%s %s".formatted(command, pass.get()));
         return true;
 
     }
 
-    private void processRegister(ClientPacketListener handler, List<String> msg_list, List<String> words) {
-
-        Minecraft.getInstance().execute(() -> Minecraft.getInstance().pauseGame(false));
+    // generates and saves a new password in keepass (blocking, the game is paused meanwhile), empty on error or rejection
+    public static Optional<String> generatePassword() {
 
         if(!KeepassConnection.getInstance().createPassword()) {
             KeepassmcClient.LOGGER.error("KeepassMC was unable to generate the password");
@@ -87,7 +103,7 @@ public class ChatReceiveMsgEvent implements ClientReceiveMessageEvents.Game {
                 new SystemToast(SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                     Component.nullToEmpty("KeepassMC Error"),
                     Component.nullToEmpty("KeepassMC was unable to generate the password"))));
-            return;
+            return Optional.empty();
         }
 
         Optional<String> pass = KeepassConnection.getInstance().getServerPassword();
@@ -98,55 +114,40 @@ public class ChatReceiveMsgEvent implements ClientReceiveMessageEvents.Game {
                 new SystemToast(SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                     Component.nullToEmpty("KeepassMC Error"),
                     Component.nullToEmpty("KeepassMC was unable to retrive the password"))));
-            return;
         }
+        return pass;
+    }
 
-        Minecraft.getInstance().execute(() -> {
-            if(Minecraft.getInstance().gui.screen() instanceof PauseScreen) {
-                Minecraft.getInstance().gui.setScreen(null);
-            }
-        });
+    private void processRegister(ClientPacketListener handler, List<String> msg_list, int command_index, String command) {
 
-        List<String> regcommand = Config.HANDLER.instance().registerCommand;
+        Optional<String> pass = generatePassword();
+        if(pass.isEmpty()) return;
 
-        List<Integer> command_indexes = regcommand.stream()
-            .map(words::indexOf)
-            .filter(i -> i >=0)
-            .toList();
-
-        // fallback
-        if(regcommand.isEmpty()) {
-            sendCommand(handler, "register %s %s".formatted(pass.get(), pass.get()));
-            return;
-        }
-
-        int command_index = command_indexes.get(0);
+        String single = "%s %s".formatted(command, pass.get());
+        String twice = "%s %s %s".formatted(command, pass.get(), pass.get());
 
         // no arguments shown: format unknown, send both
         if(command_index + 1 >= msg_list.size()) {
-            sendCommand(handler, "register %s %s".formatted(pass.get(), pass.get()));
+            sendCommand(handler, twice);
             return;
         }
 
         // only one argument shown, e.g. "/register <password>"
         if(command_index + 2 >= msg_list.size()) {
-            sendCommand(handler, "register %s".formatted(pass.get()));
+            sendCommand(handler, single);
             return;
         }
 
         String param1 = msg_list.get(command_index + 1);
         String param2 = msg_list.get(command_index + 2);
 
-        if(StrArgChecker.check(param1, param2).equals(StrArgChecker.Result.FIRST_ARG)) {
-            sendCommand(handler, "register %s".formatted(pass.get()));
-            return;
-        }
-
-        sendCommand(handler, "register %s %s".formatted(pass.get(), pass.get()));
-
+        sendCommand(handler, StrArgChecker.check(param1, param2) == StrArgChecker.Result.FIRST_ARG ? single : twice);
     }
 
-    private static void sendCommand(ClientPacketListener handler, String command) {
-        Minecraft.getInstance().execute(() -> handler.sendCommand(command));
+    public static void sendCommand(ClientPacketListener handler, String command) {
+        // keepass may answer after the player left the server
+        Minecraft.getInstance().execute(() -> {
+            if(handler.getConnection().isConnected()) handler.sendCommand(command);
+        });
     }
 }

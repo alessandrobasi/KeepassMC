@@ -2,14 +2,15 @@ package it.alessandrobasi.keepassmc.client.keepass;
 
 import it.alessandrobasi.keepassmc.client.KeepassmcClient;
 import it.alessandrobasi.keepassmc.client.config.Config;
-import it.alessandrobasi.keepassmc.mixin.client.ClientCommonPacketListenerImplMixin;
-import it.alessandrobasi.keepassmc.mixin.client.MinecraftMixin;
 import net.minecraft.network.Connection;
 import org.purejava.KeepassProxyAccess;
 
 import java.beans.PropertyChangeEvent;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.client.multiplayer.ServerData;
 import net.minecraft.network.chat.Component;
@@ -118,8 +119,23 @@ public class KeepassConnection {
             .findFirst();
     }
 
+    // one generator at a time: chat, dialog and /keepassmc register can overlap
+    private final AtomicBoolean generating = new AtomicBoolean(false);
+
     // return true if a new password is generated  and can continue with login
     public boolean createPassword() {
+        if(!generating.compareAndSet(false, true)) {
+            toast("KeepassMC busy", "A password generation is already in progress");
+            return false;
+        }
+        try {
+            return generateAndSave();
+        } finally {
+            generating.set(false);
+        }
+    }
+
+    private boolean generateAndSave() {
 
         Optional<ServerData> current = currentServer();
         if(current.isEmpty()) return false;
@@ -129,8 +145,8 @@ public class KeepassConnection {
         String serverAddress = server.ip;
         String serverName = "%s %s".formatted(server.name, serverAddress);
 
-        // create password
-        String newPassword = kpa.generatePassword();
+        // create password, with the game paused while the user picks it in keepass
+        String newPassword = withPauseScreen(kpa::generatePassword);
 
         // user rejected password
         if(Objects.equals(newPassword, "")) {
@@ -155,15 +171,51 @@ public class KeepassConnection {
         return true;
     }
 
+    // opens the pause menu (as ESC does) for the duration of a blocking keepass call, then closes it.
+    // Skipped when a screen is already open: replacing a login DialogScreen would break the dialog flow.
+    // In multiplayer the world keeps running: like ESC, the menu only stops the player's input
+    private static <T> T withPauseScreen(Supplier<T> keepassCall) {
+        Minecraft mc = Minecraft.getInstance();
+
+        // wait for the menu before calling keepass, runs inline if already on the render thread
+        Screen pause = mc.submit(() -> {
+            if(mc.gui.screen() != null) return null;
+            mc.pauseGame(false);
+            return mc.gui.screen();
+        }).join();
+
+        try {
+            return keepassCall.get();
+        } finally {
+            // the user may have closed it (or opened another screen) meanwhile
+            if(pause != null) mc.execute(() -> {
+                if(mc.gui.screen() == pause) mc.gui.setScreen(null);
+            });
+        }
+    }
+
+    // last connection/server seen by ClientCommonPacketListenerImplMixin, the connection survives configuration -> play
+    private static volatile Connection trackedConnection = null;
+    private static volatile ServerData trackedServer = null;
+
+    public static void trackConnection(Connection connection, ServerData server) {
+        trackedConnection = connection;
+        trackedServer = server;
+    }
+
+    // connection to the server we are on (also in the configuration phase), null when disconnected
+    public static Connection currentConnection() {
+        Connection connection = trackedConnection;
+        return connection != null && connection.isConnected() ? connection : null;
+    }
+
     // current multiplayer server, notify the user when not in one
     private Optional<ServerData> currentServer() {
         ServerData server = Minecraft.getInstance().getCurrentServer();
 
         // configuration phase (e.g. a login dialog before the world loads): getCurrentServer is still null
-        if(Objects.isNull(server)
-            && ((MinecraftMixin) Minecraft.getInstance()).keepassmc$getPendingConnection() instanceof Connection pending
-            && pending.getPacketListener() instanceof ClientCommonPacketListenerImplMixin listener) {
-            server = listener.keepassmc$getServerData();
+        if(Objects.isNull(server) && currentConnection() != null) {
+            server = trackedServer;
         }
 
         if(Objects.isNull(server)) {

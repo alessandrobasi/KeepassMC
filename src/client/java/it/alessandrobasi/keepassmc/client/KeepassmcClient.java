@@ -1,5 +1,6 @@
 package it.alessandrobasi.keepassmc.client;
 
+import it.alessandrobasi.keepassmc.client.command.KeepassmcCommand;
 import it.alessandrobasi.keepassmc.client.event.AfterInitScreenEvents;
 import it.alessandrobasi.keepassmc.client.event.ChatReceiveMsgEvent;
 import it.alessandrobasi.keepassmc.client.event.ClientClosingEvent;
@@ -7,6 +8,7 @@ import it.alessandrobasi.keepassmc.client.event.ServerJoinEvent;
 import it.alessandrobasi.keepassmc.client.keepass.KeepassConnection;
 import lombok.Getter;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -31,6 +33,8 @@ public class KeepassmcClient implements ClientModInitializer {
         ScreenEvents.AFTER_INIT.register(new AfterInitScreenEvents());
         ClientPlayConnectionEvents.JOIN.register(new ServerJoinEvent());
         ClientReceiveMessageEvents.GAME.register(new ChatReceiveMsgEvent());
+
+        ClientCommandRegistrationCallback.EVENT.register(new KeepassmcCommand());
 
     }
 

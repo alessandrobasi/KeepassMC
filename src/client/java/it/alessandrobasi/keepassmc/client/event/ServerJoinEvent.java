@@ -7,7 +7,7 @@ import net.fabricmc.fabric.api.networking.v1.PacketSender;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.Connection;
-import it.alessandrobasi.keepassmc.mixin.client.MinecraftMixin;
+import it.alessandrobasi.keepassmc.client.keepass.KeepassConnection;
 import java.util.Timer;
 import java.util.TimerTask;
 
@@ -52,7 +52,6 @@ public class ServerJoinEvent implements ClientPlayConnectionEvents.Join {
     // the dialog handles login/register, ignore /login and /register in chat for this connection
     public static void dialogHandled() {
         cancel();
-        Minecraft mc = Minecraft.getInstance();
-        dialogConnection = mc.getConnection() != null ? mc.getConnection().getConnection() : ((MinecraftMixin) mc).keepassmc$getPendingConnection();
+        dialogConnection = KeepassConnection.currentConnection();
     }
 }

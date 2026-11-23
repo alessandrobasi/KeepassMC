@@ -1,7 +1,9 @@
 package it.alessandrobasi.keepassmc.client.config.group;
 
 import com.google.common.collect.ImmutableList;
+import dev.isxander.yacl3.api.ListOption;
 import dev.isxander.yacl3.api.Option;
+import lombok.Getter;
 import dev.isxander.yacl3.api.OptionDescription;
 import dev.isxander.yacl3.api.OptionGroup;
 import org.jetbrains.annotations.NotNull;
@@ -12,6 +14,10 @@ import net.minecraft.network.chat.Component;
 
 public abstract class AbstGroup implements OptionGroup {
     List<Option<?>> options = new ArrayList<>();
+
+    // yacl list options are groups themselves: ModMenuIntegration adds them to the category after this group
+    @Getter
+    List<ListOption<?>> lists = new ArrayList<>();
 
     @Override
     public Component name() {

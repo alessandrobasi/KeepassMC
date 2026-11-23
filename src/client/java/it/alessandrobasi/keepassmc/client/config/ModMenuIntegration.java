@@ -46,7 +46,9 @@ public class ModMenuIntegration implements ModMenuApi {
                 for (Class<AbstGroup> aClass : orderedGroup) {
 
                     try {
-                        catbuilder.group(aClass.newInstance());
+                        AbstGroup group = aClass.newInstance();
+                        catbuilder.group(group);
+                        group.getLists().forEach(catbuilder::group);
                     } catch (Exception e) {
                         throw new RuntimeException(e);
                     }
