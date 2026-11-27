@@ -3,12 +3,10 @@ package it.alessandrobasi.keepassmc.client.config;
 import com.google.gson.GsonBuilder;
 import dev.isxander.yacl3.config.v2.api.ConfigClassHandler;
 import dev.isxander.yacl3.config.v2.api.SerialEntry;
-import dev.isxander.yacl3.config.v2.api.autogen.ListGroup;
 import dev.isxander.yacl3.config.v2.api.serializer.GsonConfigSerializerBuilder;
 import it.alessandrobasi.keepassmc.client.KeepassmcClient;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.Identifier;
-import java.util.ArrayList;
 import java.util.List;
 
 public class Config {

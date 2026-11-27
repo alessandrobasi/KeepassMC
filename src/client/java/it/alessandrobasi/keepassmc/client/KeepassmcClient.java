@@ -5,7 +5,6 @@ import it.alessandrobasi.keepassmc.client.event.AfterInitScreenEvents;
 import it.alessandrobasi.keepassmc.client.event.ChatReceiveMsgEvent;
 import it.alessandrobasi.keepassmc.client.event.ClientClosingEvent;
 import it.alessandrobasi.keepassmc.client.event.ServerJoinEvent;
-import it.alessandrobasi.keepassmc.client.keepass.KeepassConnection;
 import lombok.Getter;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
@@ -21,7 +20,6 @@ public class KeepassmcClient implements ClientModInitializer {
 
     @Getter
     private static KeepassmcClient instance;
-    private KeepassConnection kpc = KeepassConnection.getInstance();
 
     public static final String MOD_ID = "keepassmc";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);

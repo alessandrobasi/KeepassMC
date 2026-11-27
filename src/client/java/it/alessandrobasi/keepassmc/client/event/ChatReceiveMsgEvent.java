@@ -25,9 +25,10 @@ public class ChatReceiveMsgEvent implements ClientReceiveMessageEvents.Game {
         List<String> msg_list = List.of(message.getString().trim().split("\\s+"));
 
         // compare without trailing punctuation so "/login." still matches, keep msg_list intact for the arguments
-        List<String> words = msg_list.stream().map(w -> w.replaceAll("\\p{Punct}+$", "")).toList();
+        // the lookbehind makes the match start only at the beginning of the trailing run: linear on server-controlled text
+        List<String> words = msg_list.stream().map(w -> w.replaceAll("(?<!\\p{Punct})\\p{Punct}+$", "")).toList();
 
-        KeepassmcClient.LOGGER.debug(msg_list.toString());
+        KeepassmcClient.LOGGER.debug("{}", msg_list);
 
         // position in the message of the first login/register command from the config, -1 if none
         int loginIndex = indexOfAny(words, Config.HANDLER.instance().loginCommand);

@@ -9,7 +9,6 @@ import lombok.Getter;
 import net.minecraft.network.chat.Component;
 import java.util.Comparator;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @AllArgsConstructor
 public enum CategorySection {
@@ -47,7 +46,7 @@ public enum CategorySection {
             .sorted(
                 Comparator.comparingInt(cl -> cl.getAnnotation(GroupAnnotation.class).order())
             )
-            .collect(Collectors.toList());
+            .toList();
     }
 
 
