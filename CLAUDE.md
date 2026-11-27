@@ -22,7 +22,7 @@ Decompiled Minecraft sources (to check vanilla APIs, field names for accessors):
 
 ## Architecture
 
-All logic lives in the `client` source set (`src/client/java`); `src/main` is an empty entrypoint. `KeepassmcClient` only registers the event handlers in `client/event/` and the `/keepassmc` command.
+All logic lives in the `client` source set (`src/client/java`); `src/main` only holds `fabric.mod.json` (client-only mod: no `main` entrypoint, no datagen, no common mixins). `KeepassmcClient` only registers the event handlers in `client/event/` and the `/keepassmc` command.
 
 - **`KeepassConnection`** (singleton): the only class that talks to KeePassXC. Entries are keyed by URL `minecraft://<server ip>` and login = player name (one server can hold several accounts). The association id/key is stored in the mod config (`keepassmc_config.json5`), not in the library's `%AppData%` file — done by overriding `propertyChange` of `KeepassProxyAccess`. `associate()` is async: the user has ~5s to accept in KeePassXC.
 - **Current server resolution** (`currentServer()`): `Minecraft.getCurrentServer()` is null during the configuration phase, where servers may already show the login dialog. The fallback uses the `Connection`/`ServerData` that `ClientCommonPacketListenerImplMixin` records each time a listener is created (`KeepassConnection.trackConnection`). `Minecraft.pendingConnection` is not usable here because vanilla sets it only for singleplayer.

@@ -10,21 +10,14 @@
   "icon": "assets/keepassmc/icon.png",
   "environment": "client",
   "entrypoints": {
-    "fabric-datagen": [
-      "it.alessandrobasi.keepassmc.client.KeepassmcDataGenerator"
-    ],
     "client": [
       "it.alessandrobasi.keepassmc.client.KeepassmcClient"
-    ],
-    "main": [
-      "it.alessandrobasi.keepassmc.Keepassmc"
     ],
     "modmenu": [
       "it.alessandrobasi.keepassmc.client.config.ModMenuIntegration"
     ]
   },
   "mixins": [
-    "keepassmc.mixins.json",
     {
       "config": "keepassmc.client.mixins.json",
       "environment": "client"

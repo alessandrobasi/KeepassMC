@@ -5,7 +5,6 @@ import it.alessandrobasi.keepassmc.client.event.AfterInitScreenEvents;
 import it.alessandrobasi.keepassmc.client.event.ChatReceiveMsgEvent;
 import it.alessandrobasi.keepassmc.client.event.ClientClosingEvent;
 import it.alessandrobasi.keepassmc.client.event.ServerJoinEvent;
-import lombok.Getter;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommandRegistrationCallback;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -18,15 +17,11 @@ import org.slf4j.LoggerFactory;
 
 public class KeepassmcClient implements ClientModInitializer {
 
-    @Getter
-    private static KeepassmcClient instance;
-
     public static final String MOD_ID = "keepassmc";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     @Override
     public void onInitializeClient() {
-        instance = this;
         ClientLifecycleEvents.CLIENT_STOPPING.register(new ClientClosingEvent());
         ScreenEvents.AFTER_INIT.register(new AfterInitScreenEvents());
         ClientPlayConnectionEvents.JOIN.register(new ServerJoinEvent());
