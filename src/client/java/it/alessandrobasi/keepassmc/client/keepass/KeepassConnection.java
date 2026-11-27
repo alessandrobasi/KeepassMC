@@ -141,35 +141,41 @@ public class KeepassConnection {
     // one generator at a time: chat, dialog and /keepassmc register can overlap
     private final AtomicBoolean generating = new AtomicBoolean(false);
 
-    // return true if a new password is generated  and can continue with login
-    public boolean createPassword() {
+    // generates a new password in keepass and saves it for the current server (blocking, the game is paused meanwhile).
+    // Returns it, empty on error or rejection (the user is notified)
+    public Optional<String> createPassword() {
         if(!generating.compareAndSet(false, true)) {
             toast("KeepassMC busy", "A password generation is already in progress");
-            return false;
+            return Optional.empty();
         }
         try {
-            return generateAndSave();
+            // one pause for the whole generate + save
+            Optional<String> pass = withPauseScreen(this::generateAndSave);
+            if(pass.isEmpty()) {
+                KeepassmcClient.LOGGER.error("KeepassMC was unable to generate the password");
+                toast("KeepassMC Error", "KeepassMC was unable to generate the password");
+            }
+            return pass;
         } finally {
             generating.set(false);
         }
     }
 
-    private boolean generateAndSave() {
+    private Optional<String> generateAndSave() {
 
         Optional<ServerData> current = currentServer();
-        if(current.isEmpty()) return false;
+        if(current.isEmpty()) return Optional.empty();
         ServerData server = current.get();
 
         // get server address (dns/ip)
         String serverAddress = server.ip;
         String serverName = "%s %s".formatted(server.name, serverAddress);
 
-        // create password, with the game paused while the user picks it in keepass
-        String newPassword = withPauseScreen(kpa::generatePassword);
+        String newPassword = kpa.generatePassword();
 
         // user rejected password
         if(Objects.equals(newPassword, "")) {
-            return false;
+            return Optional.empty();
         }
 
         String playerName = Minecraft.getInstance().getGameProfile().name();
@@ -185,15 +191,15 @@ public class KeepassConnection {
 
         if(!kpa.setLogin("minecraft://"+serverAddress, "", serverName, playerName, newPassword, groupName, groupUuid, entryUuid)) {
             KeepassmcClient.LOGGER.error("KeepassMC was unable to save the password");
-            return false;
+            return Optional.empty();
         }
-        return true;
+        return Optional.of(newPassword);
     }
 
     // opens the pause menu (as ESC does) for the duration of a blocking keepass call, then closes it.
     // Skipped when a screen is already open: replacing a login DialogScreen would break the dialog flow.
     // In multiplayer the world keeps running: like ESC, the menu only stops the player's input
-    public static <T> T withPauseScreen(Supplier<T> keepassCall) {
+    private static <T> T withPauseScreen(Supplier<T> keepassCall) {
         Minecraft mc = Minecraft.getInstance();
 
         // wait for the menu before calling keepass, runs inline if already on the render thread
@@ -244,7 +250,7 @@ public class KeepassConnection {
         return Optional.ofNullable(server);
     }
 
-    private static void toast(String title, String description) {
+    public static void toast(String title, String description) {
         Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.toastManager().addToast(
             new SystemToast(SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
                 Component.nullToEmpty(title),

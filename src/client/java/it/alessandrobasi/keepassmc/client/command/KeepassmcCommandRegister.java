@@ -6,6 +6,7 @@ import com.mojang.brigadier.context.CommandContext;
 import it.alessandrobasi.keepassmc.client.config.Config;
 import it.alessandrobasi.keepassmc.client.event.ChatReceiveMsgEvent;
 import it.alessandrobasi.keepassmc.client.event.ServerJoinEvent;
+import it.alessandrobasi.keepassmc.client.keepass.KeepassConnection;
 import net.fabricmc.fabric.api.client.command.v2.ClientCommands;
 import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
@@ -37,7 +38,7 @@ public class KeepassmcCommandRegister implements KeepassmcFabricCommand {
         String command = ChatReceiveMsgEvent.defaultCommand(Config.HANDLER.instance().registerCommand, "register");
 
         // the password generator waits for the user, keep it off the render thread
-        Thread thread = new Thread(() -> ChatReceiveMsgEvent.generatePassword().ifPresent(pass ->
+        Thread thread = new Thread(() -> KeepassConnection.getInstance().createPassword().ifPresent(pass ->
             ChatReceiveMsgEvent.sendCommand(handler,
                 confirm ? "%s %s %s".formatted(command, pass, pass) : "%s %s".formatted(command, pass))));
         thread.setDaemon(true);

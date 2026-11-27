@@ -6,7 +6,6 @@ import it.alessandrobasi.keepassmc.client.keepass.KeepassConnection;
 import it.alessandrobasi.keepassmc.client.util.StrArgChecker;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.network.chat.Component;
 import java.util.*;
@@ -44,7 +43,14 @@ public class ChatReceiveMsgEvent implements ClientReceiveMessageEvents.Game {
         // keepass calls block (access confirmation, password generator), keep them off the render thread
         Thread threadPasswordPrompt = new Thread(() -> {
 
-            // a message with both commands: a saved password means the account already exists
+            // one action per message: without this, a keepass error on the login read would fall through to register
+            KeepassConnection kpc = KeepassConnection.getInstance();
+            if(!kpc.isAvailable()) {
+                kpc.notifyUnavailable();
+                return;
+            }
+
+            // a message with both commands: a saved password means the account already exists, otherwise register
             // reply with the command the server printed (e.g. "/l"), not a fixed "login"
             if(loginIndex >= 0 && processLogin(handler, commandName(words.get(loginIndex)), registerIndex < 0)) return;
 
@@ -82,11 +88,8 @@ public class ChatReceiveMsgEvent implements ClientReceiveMessageEvents.Game {
 
         if(pass.isEmpty()) {
             if(!notifyMissing) return false;
-            KeepassmcClient.LOGGER.error("KeepassMC was unable to retrive the password");
-            Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.toastManager().addToast(
-                new SystemToast(SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
-                    Component.nullToEmpty("KeepassMC Error"),
-                    Component.nullToEmpty("KeepassMC was unable to retrive the password"))));
+            KeepassmcClient.LOGGER.error("KeepassMC was unable to retrieve the password");
+            KeepassConnection.toast("KeepassMC Error", "KeepassMC was unable to retrieve the password");
             return false;
         }
 
@@ -95,38 +98,9 @@ public class ChatReceiveMsgEvent implements ClientReceiveMessageEvents.Game {
 
     }
 
-    // generates and saves a new password in keepass (blocking, the game is paused meanwhile), empty on error or rejection
-    public static Optional<String> generatePassword() {
-        // one pause for generator + read: the nested calls see the menu open and leave it alone, no close/reopen flicker
-        return KeepassConnection.withPauseScreen(ChatReceiveMsgEvent::generateAndRead);
-    }
-
-    private static Optional<String> generateAndRead() {
-
-        if(!KeepassConnection.getInstance().createPassword()) {
-            KeepassmcClient.LOGGER.error("KeepassMC was unable to generate the password");
-            Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.toastManager().addToast(
-                new SystemToast(SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
-                    Component.nullToEmpty("KeepassMC Error"),
-                    Component.nullToEmpty("KeepassMC was unable to generate the password"))));
-            return Optional.empty();
-        }
-
-        Optional<String> pass = KeepassConnection.getInstance().getServerPassword();
-
-        if(pass.isEmpty()) {
-            KeepassmcClient.LOGGER.error("KeepassMC was unable to retrive the password");
-            Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.toastManager().addToast(
-                new SystemToast(SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
-                    Component.nullToEmpty("KeepassMC Error"),
-                    Component.nullToEmpty("KeepassMC was unable to retrive the password"))));
-        }
-        return pass;
-    }
-
     private void processRegister(ClientPacketListener handler, List<String> msg_list, int command_index, String command) {
 
-        Optional<String> pass = generatePassword();
+        Optional<String> pass = KeepassConnection.getInstance().createPassword();
         if(pass.isEmpty()) return;
 
         String single = "%s %s".formatted(command, pass.get());
