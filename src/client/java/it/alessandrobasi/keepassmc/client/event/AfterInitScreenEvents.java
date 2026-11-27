@@ -76,11 +76,7 @@ public class AfterInitScreenEvents implements ScreenEvents.AfterInit {
         KeepassConnection kpc = KeepassConnection.getInstance();
 
         if(!kpc.isAvailable()) {
-            KeepassmcClient.LOGGER.warn("No connection to Keepass");
-            Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.toastManager().addToast(
-                new SystemToast(SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
-                    Component.nullToEmpty("No connection to Keepass"),
-                    Component.nullToEmpty("Please open KeepassMC settings and perform a sync"))));
+            kpc.notifyUnavailable();
             return;
         }
 

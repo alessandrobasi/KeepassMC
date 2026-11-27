@@ -50,13 +50,20 @@ public class KeepassConnection {
         // test is the proxy can connect to keepassXC
         if(!kpa.connect()) {
             KeepassmcClient.LOGGER.warn("Keepass not open");
-            toast("Keepass not started", "Please verfy that keepass is open");
+            toast("Keepass not started", "Please verify that KeePassXC is open");
             return;
         }
 
         // association saved from a previous session is still valid
         if(isAvailable()) {
             toast("Keepass connected", "Have a nice game :D");
+            return;
+        }
+
+        // a locked database also fails testAssociate: don't ask for a new association the user already gave
+        if(kpa.isDatabaseLocked()) {
+            KeepassmcClient.LOGGER.warn("Keepass database locked");
+            toast("KeePassXC database locked", "Unlock it, then press \"Connect to KeePass\" in KeepassMC settings");
             return;
         }
 
@@ -86,20 +93,32 @@ public class KeepassConnection {
         kpa.shutdown();
     }
 
+    // tell the user why isAvailable() failed. The library can't tell "not connected" from "locked"
+    // (both make isDatabaseLocked true), but an unlocked database means the association is the problem
+    public void notifyUnavailable() {
+        if(kpa.isDatabaseLocked()) {
+            KeepassmcClient.LOGGER.warn("Keepass closed or database locked");
+            toast("KeePassXC not ready", "Open and unlock it, then retry (or reconnect from KeepassMC settings)");
+            return;
+        }
+        KeepassmcClient.LOGGER.warn("No connection to Keepass");
+        toast("No connection to Keepass", "Please open KeepassMC settings and perform a sync");
+    }
+
     // get the password for the current server that the player is currently on
     public Optional<String> getServerPassword() {
 
         // check if connection is ok
         if(!isAvailable()){
-            KeepassmcClient.LOGGER.warn("No connection to Keepass");
-            toast("No connection to Keepass", "Please open KeepassMC settings and perform a sync");
+            notifyUnavailable();
             return Optional.empty();
         }
 
         Optional<String> serverAddress = currentServer().map(server -> server.ip);
         serverAddress.ifPresent(KeepassmcClient.LOGGER::debug);
 
-        return serverAddress.flatMap(this::getPlayerEntry).map(e -> (String) e.get("password"));
+        // keepass may ask the user to allow access: pause the game meanwhile
+        return serverAddress.flatMap(address -> withPauseScreen(() -> getPlayerEntry(address))).map(e -> (String) e.get("password"));
     }
 
     // keepass entry of the current player for the server, the same server can have several accounts
@@ -174,7 +193,7 @@ public class KeepassConnection {
     // opens the pause menu (as ESC does) for the duration of a blocking keepass call, then closes it.
     // Skipped when a screen is already open: replacing a login DialogScreen would break the dialog flow.
     // In multiplayer the world keeps running: like ESC, the menu only stops the player's input
-    private static <T> T withPauseScreen(Supplier<T> keepassCall) {
+    public static <T> T withPauseScreen(Supplier<T> keepassCall) {
         Minecraft mc = Minecraft.getInstance();
 
         // wait for the menu before calling keepass, runs inline if already on the render thread
@@ -195,8 +214,8 @@ public class KeepassConnection {
     }
 
     // last connection/server seen by ClientCommonPacketListenerImplMixin, the connection survives configuration -> play
-    private static volatile Connection trackedConnection = null;
-    private static volatile ServerData trackedServer = null;
+    private static Connection trackedConnection = null;
+    private static ServerData trackedServer = null;
 
     public static void trackConnection(Connection connection, ServerData server) {
         trackedConnection = connection;

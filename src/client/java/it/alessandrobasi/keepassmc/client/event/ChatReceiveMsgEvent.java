@@ -96,6 +96,11 @@ public class ChatReceiveMsgEvent implements ClientReceiveMessageEvents.Game {
 
     // generates and saves a new password in keepass (blocking, the game is paused meanwhile), empty on error or rejection
     public static Optional<String> generatePassword() {
+        // one pause for generator + read: the nested calls see the menu open and leave it alone, no close/reopen flicker
+        return KeepassConnection.withPauseScreen(ChatReceiveMsgEvent::generateAndRead);
+    }
+
+    private static Optional<String> generateAndRead() {
 
         if(!KeepassConnection.getInstance().createPassword()) {
             KeepassmcClient.LOGGER.error("KeepassMC was unable to generate the password");
