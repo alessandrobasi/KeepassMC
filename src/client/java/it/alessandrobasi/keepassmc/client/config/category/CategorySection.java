@@ -2,16 +2,13 @@ package it.alessandrobasi.keepassmc.client.config.category;
 
 import dev.isxander.yacl3.api.ConfigCategory;
 import it.alessandrobasi.keepassmc.client.config.group.AbstGroup;
+import it.alessandrobasi.keepassmc.client.config.group.GeneralGroup;
 import it.alessandrobasi.keepassmc.client.config.group.GroupAnnotation;
-import it.alessandrobasi.keepassmc.client.util.AnnotationSearch;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
-import net.minecraft.text.Text;
-
+import net.minecraft.network.chat.Component;
 import java.util.Comparator;
 import java.util.List;
-import java.util.Set;
-import java.util.stream.Collectors;
 
 @AllArgsConstructor
 public enum CategorySection {
@@ -31,25 +28,25 @@ public enum CategorySection {
 
     public ConfigCategory.Builder getCategoryBuilder() {
         return ConfigCategory.createBuilder()
-            .name(Text.of(this.getName()))
-            .tooltip(Text.of(this.getTooltip()));
+            .name(Component.nullToEmpty(this.getName()))
+            .tooltip(Component.nullToEmpty(this.getTooltip()));
     }
+
+    // every config group, add new ones here
+    private static final List<Class<? extends AbstGroup>> GROUPS = List.of(
+        GeneralGroup.class
+    );
 
     public List<Class<AbstGroup>> getGroups() {
 
-        Set<Class<?>> resultgroup = AnnotationSearch.search(
-            CategoryAnnotation.class,
-            "it.alessandrobasi.keepassmc.client.config.group"
-        );
-
-        return resultgroup.stream()
+        return GROUPS.stream()
             .filter(
                 group -> group.getAnnotation(CategoryAnnotation.class).categoria().equals(this))
             .map(cl -> (Class<AbstGroup>) cl)
             .sorted(
                 Comparator.comparingInt(cl -> cl.getAnnotation(GroupAnnotation.class).order())
             )
-            .collect(Collectors.toList());
+            .toList();
     }
 
 

@@ -2,12 +2,10 @@
   "required": true,
   "minVersion": "0.8",
   "package": "it.alessandrobasi.keepassmc.mixin.client",
-  "compatibilityLevel": "JAVA_21",
+  "compatibilityLevel": "JAVA_25",
   "client": [
-    "DialogScreenMixin",
-    "ThreePartsLayoutWidgetMixin",
-    "SimplePositioningWidgetMixin",
-    "SimplePositioningWidgetElementMixin"
+    "ClientCommonPacketListenerImplMixin",
+    "DialogScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 1

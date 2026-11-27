@@ -2,14 +2,18 @@ package it.alessandrobasi.keepassmc.client.keepass;
 
 import it.alessandrobasi.keepassmc.client.KeepassmcClient;
 import it.alessandrobasi.keepassmc.client.config.Config;
-import net.minecraft.client.MinecraftClient;
-import net.minecraft.client.network.ServerInfo;
-import net.minecraft.client.toast.SystemToast;
-import net.minecraft.text.Text;
+import net.minecraft.network.Connection;
 import org.purejava.KeepassProxyAccess;
-import org.purejava.KeepassProxyAccessException;
 
+import java.beans.PropertyChangeEvent;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Supplier;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.components.toasts.SystemToast;
+import net.minecraft.client.multiplayer.ServerData;
+import net.minecraft.network.chat.Component;
 
 public class KeepassConnection {
     private static KeepassConnection instance = null;
@@ -20,207 +24,231 @@ public class KeepassConnection {
         return instance;
     }
 
+    // the library saves the association in %AppData%/keepass-proxy-access from propertyChange: override it to keep it in the mod config.
+    // shortcut: relies on the library's "associated" event name (1.3.2), recheck when updating the library
+    private final KeepassProxyAccess kpa = new KeepassProxyAccess() {
+        @Override
+        public void propertyChange(PropertyChangeEvent event) {
+            if(!"associated".equals(event.getPropertyName())) return;
 
-    private final KeepassProxyAccess kpa = new KeepassProxyAccess();
+            Map<String, String> conn = exportConnection();
+            Config.HANDLER.instance().KeePassID = conn.get("id");
+            Config.HANDLER.instance().KeePassKey = conn.get("key");
+            Config.HANDLER.save();
+            toast("Keepass connected", "Have a nice game :D");
+        }
+    };
 
     // notify the user in case there are any problem with keepass integration
     public void connect() {
+        // already connected and associated, avoid opening a second pipe
+        if(isAvailable()) {
+            toast("Keepass connected", "Have a nice game :D");
+            return;
+        }
+
         // test is the proxy can connect to keepassXC
         if(!kpa.connect()) {
-            // notiy the user that no connection is possibile
             KeepassmcClient.LOGGER.warn("Keepass not open");
-            MinecraftClient.getInstance().getToastManager().add(
-                new SystemToast(SystemToast.Type.PERIODIC_NOTIFICATION,
-                    Text.of("Keepass not started"),
-                    Text.of("Please verfy that keepass is open")));
+            toast("Keepass not started", "Please verify that KeePassXC is open");
             return;
         }
 
-        // check if id or key are empty
-        // if so there is no sync
-        if(Objects.equals(Config.HANDLER.instance().KeePassID, "") ||
-            Objects.equals(Config.HANDLER.instance().KeePassKey, "")) {
-            KeepassmcClient.LOGGER.warn("Keepass not synced");
-            MinecraftClient.getInstance().getToastManager().add(
-                new SystemToast(SystemToast.Type.PERIODIC_NOTIFICATION,
-                    Text.of("Keepass not synced"),
-                    Text.of("Please open KeepassMC settings to sync")));
+        // association saved from a previous session is still valid
+        if(isAvailable()) {
+            toast("Keepass connected", "Have a nice game :D");
             return;
         }
 
-        // check if connection is possibile
-        if(!checkKey()){
-            // if connection is not valid notify the user and clear stored keys
-            KeepassmcClient.LOGGER.warn("previous keys for keepass were not correct");
-
-            MinecraftClient.getInstance().getToastManager().add(
-                new SystemToast(SystemToast.Type.PERIODIC_NOTIFICATION,
-                    Text.of("Invalid shared key"),
-                    Text.of("Retry a new connection"))
-            );
-
-            Config.HANDLER.instance().KeePassID = "";
-            Config.HANDLER.instance().KeePassKey = "";
-            Config.HANDLER.save();
+        // a locked database also fails testAssociate: don't ask for a new association the user already gave
+        if(kpa.isDatabaseLocked()) {
+            KeepassmcClient.LOGGER.warn("Keepass database locked");
+            toast("KeePassXC database locked", "Unlock it, then press \"Connect to KeePass\" in KeepassMC settings");
             return;
         }
 
-        // if it's all ok notify the user
-        MinecraftClient.getInstance().getToastManager().add(
-            new SystemToast(SystemToast.Type.PERIODIC_NOTIFICATION,
-                Text.of("Keepass connected"),
-                Text.of("Have a nice game :D")));
-
-    }
-
-    // return true if connection is ok, false otherwise
-    private boolean checkKey() {
-
-        // check if id or key are empty
-        if(Objects.equals(Config.HANDLER.instance().KeePassID, "") ||
-            Objects.equals(Config.HANDLER.instance().KeePassKey, "")) {
-            return false;
-        }
-
-        // load keys
-        List<Map<String, String>> idKeyMap = getKeyMap();
-
-        // check if keys are no longer valid
-        if(!kpa.testAssociate(idKeyMap.get(0).get("id"), idKeyMap.get(0).get("key"))) {
-            return false;
-        }
-
-        // if it's all ok, then save the new public key
-        // it's not usefull to save it, since it changes every message
-        Config.HANDLER.instance().KeePassKey = kpa.getIdKeyPairPublicKey();
-        Config.HANDLER.save();
-
-        return true;
-
-    }
-
-    // return the updated structure
-    private List<Map<String, String>> getKeyMap() {
-
-        Config.HANDLER.instance().KeePassKey = kpa.getIdKeyPairPublicKey();
-        Config.HANDLER.save();
-
-        // returns valid key
-        return List.of(Map.of(
-            "id", Config.HANDLER.instance().KeePassID,
-            "key", kpa.getIdKeyPairPublicKey()
-        ));
+        // first time (or association removed in keepassxc): ask the user to accept the new client.
+        // associate() always returns false: the library reads the answer asynchronously (keepassxc issue #7099),
+        // on success propertyChange saves the keys. The user has about 5s to accept
+        KeepassmcClient.LOGGER.info("Keepass not associated, requesting association");
+        kpa.associate();
+        toast("Keepass association", "Accept the request in KeePassXC within 5 seconds");
     }
 
     // public function to test if the connection is ok or not
     public boolean isAvailable() {
-        return checkKey();
+        String id = Config.HANDLER.instance().KeePassID;
+        String key = Config.HANDLER.instance().KeePassKey;
+        return !id.isBlank() && !key.isBlank() && kpa.testAssociate(id, key);
+    }
+
+    private static List<Map<String, String>> keyMap() {
+        return List.of(Map.of(
+            "id", Config.HANDLER.instance().KeePassID,
+            "key", Config.HANDLER.instance().KeePassKey
+        ));
     }
 
     public void close() {
-        Config.HANDLER.instance().KeePassKey = kpa.getIdKeyPairPublicKey();
-        Config.HANDLER.save();
         kpa.shutdown();
+    }
+
+    // tell the user why isAvailable() failed. The library can't tell "not connected" from "locked"
+    // (both make isDatabaseLocked true), but an unlocked database means the association is the problem
+    public void notifyUnavailable() {
+        if(kpa.isDatabaseLocked()) {
+            KeepassmcClient.LOGGER.warn("Keepass closed or database locked");
+            toast("KeePassXC not ready", "Open and unlock it, then retry (or reconnect from KeepassMC settings)");
+            return;
+        }
+        KeepassmcClient.LOGGER.warn("No connection to Keepass");
+        toast("No connection to Keepass", "Please open KeepassMC settings and perform a sync");
     }
 
     // get the password for the current server that the player is currently on
     public Optional<String> getServerPassword() {
 
         // check if connection is ok
-        if(!checkKey()){
-            KeepassmcClient.LOGGER.warn("No connection to Keepass");
-            MinecraftClient.getInstance().getToastManager().add(
-                new SystemToast(SystemToast.Type.PERIODIC_NOTIFICATION,
-                    Text.of("No connection to Keepass"),
-                    Text.of("Please open KeepassMC settings and perform a sync")));
+        if(!isAvailable()){
+            notifyUnavailable();
             return Optional.empty();
         }
 
-        ServerInfo server = MinecraftClient.getInstance().getCurrentServerEntry();
+        Optional<String> serverAddress = currentServer().map(server -> server.ip);
+        serverAddress.ifPresent(KeepassmcClient.LOGGER::debug);
 
-        // check if the user is in a server
-        if(Objects.isNull(server)) {
-            KeepassmcClient.LOGGER.warn("Not in a multiplayer server");
-            MinecraftClient.getInstance().getToastManager().add(
-                new SystemToast(SystemToast.Type.PERIODIC_NOTIFICATION,
-                    Text.of("Not in a multiplayer server"),
-                    Text.of("Please use this function to a multiplayer server")));
-            return Optional.empty();
-        }
-
-        // get server address (dns/ip)
-        String serverAddress = server.address;
-        KeepassmcClient.LOGGER.warn(serverAddress);
-        //String serverName = "%s %s".formatted(server.name, serverAddress);
-
-        // get login object from keepass
-        Map<String, Object> pass = Map.of();
-        Integer passcount = 0;
-
-        try {
-            pass = kpa.getLogins("minecraft://"+serverAddress, "", false, getKeyMap());
-            // get password count
-            passcount = Integer.valueOf(pass.get("count").toString());
-
-            KeepassmcClient.LOGGER.warn(pass.get("count").toString());
-        }
-        catch (Exception e) {
-            return Optional.empty();
-        }
-
-        /*if(pass.isEmpty()) {
-            // create password for the server
-            if(!createPassword()) return Optional.empty();
-
-            // re-get passwords
-            pass = kpa.getLogins("minecraft://"+serverAddress, "", false, getKeyMap());
-        }*/
-
-        if(pass.isEmpty()) {
-            return Optional.empty();
-        }
-
-        // get password entries
-        ArrayList<Map<String, String>> entries = (ArrayList<Map<String, String>>) pass.get("entries");
-
-        // assert all the entries are equal to expected size
-        assert passcount == entries.size();
-
-        return Optional.ofNullable(entries.getFirst().get("password"));
+        // keepass may ask the user to allow access: pause the game meanwhile
+        return serverAddress.flatMap(address -> withPauseScreen(() -> getPlayerEntry(address))).map(e -> (String) e.get("password"));
     }
+
+    // keepass entry of the current player for the server, the same server can have several accounts
+    @SuppressWarnings("unchecked")
+    private Optional<Map<String, Object>> getPlayerEntry(String serverAddress) {
+
+        // empty map when keepass has no logins or on error
+        Map<String, Object> pass = kpa.getLogins("minecraft://"+serverAddress, "", false, keyMap());
+
+        if(!(pass.get("entries") instanceof List<?> entries)) return Optional.empty();
+
+        String playerName = Minecraft.getInstance().getGameProfile().name();
+
+        return entries.stream()
+            .map(e -> (Map<String, Object>) e)
+            .filter(e -> playerName.equals(e.get("login")))
+            .findFirst();
+    }
+
+    // one generator at a time: chat, dialog and /keepassmc register can overlap
+    private final AtomicBoolean generating = new AtomicBoolean(false);
 
     // return true if a new password is generated  and can continue with login
     public boolean createPassword() {
-
-        ServerInfo server = MinecraftClient.getInstance().getCurrentServerEntry();
-        // check if the user is in a server
-        if(Objects.isNull(server)) {
-            KeepassmcClient.LOGGER.warn("Not in a multiplayer server");
-            MinecraftClient.getInstance().getToastManager().add(
-                new SystemToast(SystemToast.Type.PERIODIC_NOTIFICATION,
-                    Text.of("Not in a multiplayer server"),
-                    Text.of("Please use this function to a multiplayer server")));
+        if(!generating.compareAndSet(false, true)) {
+            toast("KeepassMC busy", "A password generation is already in progress");
             return false;
         }
+        try {
+            return generateAndSave();
+        } finally {
+            generating.set(false);
+        }
+    }
+
+    private boolean generateAndSave() {
+
+        Optional<ServerData> current = currentServer();
+        if(current.isEmpty()) return false;
+        ServerData server = current.get();
 
         // get server address (dns/ip)
-        String serverAddress = server.address;
+        String serverAddress = server.ip;
         String serverName = "%s %s".formatted(server.name, serverAddress);
 
-
-        // create password
-        String newPassword = kpa.generatePassword();
+        // create password, with the game paused while the user picks it in keepass
+        String newPassword = withPauseScreen(kpa::generatePassword);
 
         // user rejected password
         if(Objects.equals(newPassword, "")) {
             return false;
         }
 
-        String playerName = MinecraftClient.getInstance().getGameProfile().name();
+        String playerName = Minecraft.getInstance().getGameProfile().name();
 
-        // save in keepass as new entry
-        kpa.setLogin("minecraft://"+serverAddress, "", serverName, playerName, newPassword, null, null, null);
+        // blank group name: keepass default group
+        String groupName = Config.HANDLER.instance().keepassGroup.isBlank() ? null : Config.HANDLER.instance().keepassGroup;
+
+        // returns the existing group if already there, empty map on error (keepass default group)
+        String groupUuid = Objects.isNull(groupName) ? null : kpa.createNewGroup(groupName).get("uuid");
+
+        // update the player's entry instead of adding a duplicate
+        String entryUuid = getPlayerEntry(serverAddress).map(e -> (String) e.get("uuid")).orElse(null);
+
+        if(!kpa.setLogin("minecraft://"+serverAddress, "", serverName, playerName, newPassword, groupName, groupUuid, entryUuid)) {
+            KeepassmcClient.LOGGER.error("KeepassMC was unable to save the password");
+            return false;
+        }
         return true;
+    }
+
+    // opens the pause menu (as ESC does) for the duration of a blocking keepass call, then closes it.
+    // Skipped when a screen is already open: replacing a login DialogScreen would break the dialog flow.
+    // In multiplayer the world keeps running: like ESC, the menu only stops the player's input
+    public static <T> T withPauseScreen(Supplier<T> keepassCall) {
+        Minecraft mc = Minecraft.getInstance();
+
+        // wait for the menu before calling keepass, runs inline if already on the render thread
+        Screen pause = mc.submit(() -> {
+            if(mc.gui.screen() != null) return null;
+            mc.pauseGame(false);
+            return mc.gui.screen();
+        }).join();
+
+        try {
+            return keepassCall.get();
+        } finally {
+            // the user may have closed it (or opened another screen) meanwhile
+            if(pause != null) mc.execute(() -> {
+                if(mc.gui.screen() == pause) mc.gui.setScreen(null);
+            });
+        }
+    }
+
+    // last connection/server seen by ClientCommonPacketListenerImplMixin, the connection survives configuration -> play
+    private static Connection trackedConnection = null;
+    private static ServerData trackedServer = null;
+
+    public static void trackConnection(Connection connection, ServerData server) {
+        trackedConnection = connection;
+        trackedServer = server;
+    }
+
+    // connection to the server we are on (also in the configuration phase), null when disconnected
+    public static Connection currentConnection() {
+        Connection connection = trackedConnection;
+        return connection != null && connection.isConnected() ? connection : null;
+    }
+
+    // current multiplayer server, notify the user when not in one
+    private Optional<ServerData> currentServer() {
+        ServerData server = Minecraft.getInstance().getCurrentServer();
+
+        // configuration phase (e.g. a login dialog before the world loads): getCurrentServer is still null
+        if(Objects.isNull(server) && currentConnection() != null) {
+            server = trackedServer;
+        }
+
+        if(Objects.isNull(server)) {
+            KeepassmcClient.LOGGER.warn("Not in a multiplayer server");
+            toast("Not in a multiplayer server", "Please use this function to a multiplayer server");
+        }
+        return Optional.ofNullable(server);
+    }
+
+    private static void toast(String title, String description) {
+        Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.toastManager().addToast(
+            new SystemToast(SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
+                Component.nullToEmpty(title),
+                Component.nullToEmpty(description))));
     }
 
 }
