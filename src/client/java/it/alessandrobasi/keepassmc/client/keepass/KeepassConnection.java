@@ -35,44 +35,43 @@ public class KeepassConnection {
             Config.HANDLER.instance().KeePassID = conn.get("id");
             Config.HANDLER.instance().KeePassKey = conn.get("key");
             Config.HANDLER.save();
-            toast("Keepass connected", "Have a nice game :D");
+            toast("keepassmc.toast.connected");
         }
     };
 
     // notify the user in case there are any problem with keepass integration
     public void connect() {
-        // already connected and associated, avoid opening a second pipe
-        if(isAvailable()) {
-            toast("Keepass connected", "Have a nice game :D");
-            return;
+        // already connected and associated: skip kpa.connect(), it would open a second pipe
+        if(!isAvailable()) {
+
+            // test is the proxy can connect to keepassXC
+            if(!kpa.connect()) {
+                KeepassmcClient.LOGGER.warn("Keepass not open");
+                toast("keepassmc.toast.not_started");
+                return;
+            }
+
+            // still not available after connecting: the association saved from a previous session isn't usable
+            if(!isAvailable()) {
+
+                // a locked database also fails testAssociate: don't ask for a new association the user already gave
+                if(kpa.isDatabaseLocked()) {
+                    KeepassmcClient.LOGGER.warn("Keepass database locked");
+                    toast("keepassmc.toast.database_locked");
+                    return;
+                }
+
+                // first time (or association removed in keepassxc): ask the user to accept the new client.
+                // associate() always returns false: the library reads the answer asynchronously (keepassxc issue #7099),
+                // on success propertyChange saves the keys. The user has about 5s to accept
+                KeepassmcClient.LOGGER.info("Keepass not associated, requesting association");
+                kpa.associate();
+                toast("keepassmc.toast.association");
+                return;
+            }
         }
 
-        // test is the proxy can connect to keepassXC
-        if(!kpa.connect()) {
-            KeepassmcClient.LOGGER.warn("Keepass not open");
-            toast("Keepass not started", "Please verify that KeePassXC is open");
-            return;
-        }
-
-        // association saved from a previous session is still valid
-        if(isAvailable()) {
-            toast("Keepass connected", "Have a nice game :D");
-            return;
-        }
-
-        // a locked database also fails testAssociate: don't ask for a new association the user already gave
-        if(kpa.isDatabaseLocked()) {
-            KeepassmcClient.LOGGER.warn("Keepass database locked");
-            toast("KeePassXC database locked", "Unlock it, then press \"Connect to KeePass\" in KeepassMC settings");
-            return;
-        }
-
-        // first time (or association removed in keepassxc): ask the user to accept the new client.
-        // associate() always returns false: the library reads the answer asynchronously (keepassxc issue #7099),
-        // on success propertyChange saves the keys. The user has about 5s to accept
-        KeepassmcClient.LOGGER.info("Keepass not associated, requesting association");
-        kpa.associate();
-        toast("Keepass association", "Accept the request in KeePassXC within 5 seconds");
+        toast("keepassmc.toast.connected");
     }
 
     // public function to test if the connection is ok or not
@@ -98,11 +97,11 @@ public class KeepassConnection {
     public void notifyUnavailable() {
         if(kpa.isDatabaseLocked()) {
             KeepassmcClient.LOGGER.warn("Keepass closed or database locked");
-            toast("KeePassXC not ready", "Open and unlock it, then retry (or reconnect from KeepassMC settings)");
+            toast("keepassmc.toast.not_ready");
             return;
         }
         KeepassmcClient.LOGGER.warn("No connection to Keepass");
-        toast("No connection to Keepass", "Please open KeepassMC settings and perform a sync");
+        toast("keepassmc.toast.not_associated");
     }
 
     // get the password for the current server that the player is currently on
@@ -141,35 +140,41 @@ public class KeepassConnection {
     // one generator at a time: chat, dialog and /keepassmc register can overlap
     private final AtomicBoolean generating = new AtomicBoolean(false);
 
-    // return true if a new password is generated  and can continue with login
-    public boolean createPassword() {
+    // generates a new password in keepass and saves it for the current server (blocking, the game is paused meanwhile).
+    // Returns it, empty on error or rejection (the user is notified)
+    public Optional<String> createPassword() {
         if(!generating.compareAndSet(false, true)) {
-            toast("KeepassMC busy", "A password generation is already in progress");
-            return false;
+            toast("keepassmc.toast.busy");
+            return Optional.empty();
         }
         try {
-            return generateAndSave();
+            // one pause for the whole generate + save
+            Optional<String> pass = withPauseScreen(this::generateAndSave);
+            if(pass.isEmpty()) {
+                KeepassmcClient.LOGGER.error("KeepassMC was unable to generate the password");
+                toast("keepassmc.toast.generate_failed");
+            }
+            return pass;
         } finally {
             generating.set(false);
         }
     }
 
-    private boolean generateAndSave() {
+    private Optional<String> generateAndSave() {
 
         Optional<ServerData> current = currentServer();
-        if(current.isEmpty()) return false;
+        if(current.isEmpty()) return Optional.empty();
         ServerData server = current.get();
 
         // get server address (dns/ip)
         String serverAddress = server.ip;
         String serverName = "%s %s".formatted(server.name, serverAddress);
 
-        // create password, with the game paused while the user picks it in keepass
-        String newPassword = withPauseScreen(kpa::generatePassword);
+        String newPassword = kpa.generatePassword();
 
         // user rejected password
         if(Objects.equals(newPassword, "")) {
-            return false;
+            return Optional.empty();
         }
 
         String playerName = Minecraft.getInstance().getGameProfile().name();
@@ -185,15 +190,15 @@ public class KeepassConnection {
 
         if(!kpa.setLogin("minecraft://"+serverAddress, "", serverName, playerName, newPassword, groupName, groupUuid, entryUuid)) {
             KeepassmcClient.LOGGER.error("KeepassMC was unable to save the password");
-            return false;
+            return Optional.empty();
         }
-        return true;
+        return Optional.of(newPassword);
     }
 
     // opens the pause menu (as ESC does) for the duration of a blocking keepass call, then closes it.
     // Skipped when a screen is already open: replacing a login DialogScreen would break the dialog flow.
     // In multiplayer the world keeps running: like ESC, the menu only stops the player's input
-    public static <T> T withPauseScreen(Supplier<T> keepassCall) {
+    private static <T> T withPauseScreen(Supplier<T> keepassCall) {
         Minecraft mc = Minecraft.getInstance();
 
         // wait for the menu before calling keepass, runs inline if already on the render thread
@@ -239,16 +244,17 @@ public class KeepassConnection {
 
         if(Objects.isNull(server)) {
             KeepassmcClient.LOGGER.warn("Not in a multiplayer server");
-            toast("Not in a multiplayer server", "Please use this function to a multiplayer server");
+            toast("keepassmc.toast.not_multiplayer");
         }
         return Optional.ofNullable(server);
     }
 
-    private static void toast(String title, String description) {
+    // key of a toast in assets/keepassmc/lang: the text is "<key>.title" and "<key>.description"
+    public static void toast(String key) {
         Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.toastManager().addToast(
             new SystemToast(SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
-                Component.nullToEmpty(title),
-                Component.nullToEmpty(description))));
+                Component.translatable(key + ".title"),
+                Component.translatable(key + ".description"))));
     }
 
 }

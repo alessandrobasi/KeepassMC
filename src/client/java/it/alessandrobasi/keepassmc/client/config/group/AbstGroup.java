@@ -21,17 +21,17 @@ public abstract class AbstGroup implements OptionGroup {
 
     @Override
     public Component name() {
-        return Component.nullToEmpty(this.getClass().getAnnotation(GroupAnnotation.class).name());
+        return Component.translatable(this.getClass().getAnnotation(GroupAnnotation.class).name());
     }
 
     @Override
     public OptionDescription description() {
-        return OptionDescription.of(Component.nullToEmpty(this.getClass().getAnnotation(GroupAnnotation.class).description()));
+        return OptionDescription.of(Component.translatable(this.getClass().getAnnotation(GroupAnnotation.class).description()));
     }
 
     @Override
     public Component tooltip() {
-        return Component.nullToEmpty(this.getClass().getAnnotation(GroupAnnotation.class).tooltip());
+        return Component.translatable(this.getClass().getAnnotation(GroupAnnotation.class).tooltip());
     }
 
     @Override

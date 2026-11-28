@@ -10,7 +10,6 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
 import net.minecraft.client.gui.components.events.GuiEventListener;
-import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.dialog.DialogScreen;
@@ -65,9 +64,7 @@ public class AfterInitScreenEvents implements ScreenEvents.AfterInit {
             ServerJoinEvent.dialogHandled();
 
             // keepass calls block (the generator waits for the user), keep them off the render thread
-            Thread threadDialog = new Thread(() -> processDialog(screen, inputs));
-            threadDialog.setDaemon(true);
-            threadDialog.start();
+            Thread.ofPlatform().daemon().start(() -> processDialog(screen, inputs));
         }
     }
 
@@ -84,36 +81,16 @@ public class AfterInitScreenEvents implements ScreenEvents.AfterInit {
         Optional<String> pass = inputs.size() == 1 ? kpc.getServerPassword() : Optional.empty();
 
         // register: let the user generate a new password in keepass
-        if(pass.isEmpty()) {
-            if(!kpc.createPassword()) {
-                KeepassmcClient.LOGGER.error("KeepassMC was unable to generate the password");
-                Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.toastManager().addToast(
-                    new SystemToast(SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
-                        Component.nullToEmpty("KeepassMC Error"),
-                        Component.nullToEmpty("KeepassMC was unable to generate the password"))));
-                return;
-            }
-            pass = kpc.getServerPassword();
-        }
-
-        if(pass.isEmpty()) {
-            KeepassmcClient.LOGGER.error("KeepassMC was unable to retrive the password");
-            Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.toastManager().addToast(
-                new SystemToast(SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
-                    Component.nullToEmpty("KeepassMC Error"),
-                    Component.nullToEmpty("KeepassMC was unable to retrive the password"))));
-            return;
-        }
+        // createPassword shows its own error toasts; no pause menu here, the dialog is already the open screen
+        if(pass.isEmpty()) pass = kpc.createPassword();
+        if(pass.isEmpty()) return;
 
         String password = pass.get();
 
         // the field would silently truncate it, registering a password different from the saved one
         if(inputs.stream().anyMatch(i -> password.length() > i.maxLength())) {
             KeepassmcClient.LOGGER.error("Password is longer than the dialog field");
-            Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.toastManager().addToast(
-                new SystemToast(SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
-                    Component.nullToEmpty("KeepassMC Error"),
-                    Component.nullToEmpty("Password is longer than the server field allows"))));
+            KeepassConnection.toast("keepassmc.toast.password_too_long");
             return;
         }
 

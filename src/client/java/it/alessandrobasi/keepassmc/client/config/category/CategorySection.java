@@ -12,9 +12,9 @@ import java.util.List;
 
 @AllArgsConstructor
 public enum CategorySection {
-    General("General", "General settings", 0),
+    General("keepassmc.config.category.general", "keepassmc.config.category.general.tooltip", 0),
 
-    Not_sorted("Other", "not organized settings",999);
+    Not_sorted("keepassmc.config.category.other", "keepassmc.config.category.other.tooltip",999);
 
 
 
@@ -28,8 +28,8 @@ public enum CategorySection {
 
     public ConfigCategory.Builder getCategoryBuilder() {
         return ConfigCategory.createBuilder()
-            .name(Component.nullToEmpty(this.getName()))
-            .tooltip(Component.nullToEmpty(this.getTooltip()));
+            .name(Component.translatable(this.getName()))
+            .tooltip(Component.translatable(this.getTooltip()));
     }
 
     // every config group, add new ones here

@@ -11,7 +11,7 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 
-@FabricAnnotationCommand(name="login", description="Log in with the password saved in KeePassXC")
+@FabricAnnotationCommand(name="login", description="keepassmc.command.login.description")
 public class KeepassmcCommandLogin implements KeepassmcFabricCommand {
 
     public LiteralArgumentBuilder<FabricClientCommandSource> init() {
@@ -27,10 +27,8 @@ public class KeepassmcCommandLogin implements KeepassmcFabricCommand {
         ClientPacketListener handler = Minecraft.getInstance().getConnection();
 
         // keepass calls block (access confirmation), keep them off the render thread
-        Thread thread = new Thread(() -> ChatReceiveMsgEvent.processLogin(handler,
-            ChatReceiveMsgEvent.defaultCommand(Config.HANDLER.instance().loginCommand, "login"), true));
-        thread.setDaemon(true);
-        thread.start();
+        Thread.ofPlatform().daemon().start(() -> ChatReceiveMsgEvent.processLogin(handler,
+            ChatReceiveMsgEvent.defaultCommand(Config.HANDLER.instance().loginCommand, "login"), true));
         return Command.SINGLE_SUCCESS;
     }
 }

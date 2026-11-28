@@ -4,7 +4,7 @@
   "version": "${version}",
   "name": "KeePassMC",
   "description": "",
-  "authors": [],
+  "authors": ["alessandrobasi"],
   "contact": {},
   "license": "MIT",
   "icon": "assets/keepassmc/icon.png",
