@@ -30,7 +30,7 @@ public class ModMenuIntegration implements ModMenuApi {
                 .toList();
 
             YetAnotherConfigLib.Builder builder = YetAnotherConfigLib.createBuilder()
-                .title(Component.literal("KeepassMC Settings"))
+                .title(Component.translatable("keepassmc.config.title"))
                 .save(Config.HANDLER::save);
 
             // iterate through Enum category

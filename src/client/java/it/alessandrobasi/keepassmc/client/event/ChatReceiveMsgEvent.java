@@ -86,7 +86,7 @@ public class ChatReceiveMsgEvent implements ClientReceiveMessageEvents.Game {
         if(pass.isEmpty()) {
             if(!notifyMissing) return false;
             KeepassmcClient.LOGGER.error("KeepassMC was unable to retrieve the password");
-            KeepassConnection.toast("KeepassMC Error", "KeepassMC was unable to retrieve the password");
+            KeepassConnection.toast("keepassmc.toast.retrieve_failed");
             return false;
         }
 

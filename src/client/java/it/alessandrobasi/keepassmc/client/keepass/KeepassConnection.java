@@ -35,7 +35,7 @@ public class KeepassConnection {
             Config.HANDLER.instance().KeePassID = conn.get("id");
             Config.HANDLER.instance().KeePassKey = conn.get("key");
             Config.HANDLER.save();
-            toast("Keepass connected", "Have a nice game :D");
+            toast("keepassmc.toast.connected");
         }
     };
 
@@ -47,7 +47,7 @@ public class KeepassConnection {
             // test is the proxy can connect to keepassXC
             if(!kpa.connect()) {
                 KeepassmcClient.LOGGER.warn("Keepass not open");
-                toast("Keepass not started", "Please verify that KeePassXC is open");
+                toast("keepassmc.toast.not_started");
                 return;
             }
 
@@ -57,7 +57,7 @@ public class KeepassConnection {
                 // a locked database also fails testAssociate: don't ask for a new association the user already gave
                 if(kpa.isDatabaseLocked()) {
                     KeepassmcClient.LOGGER.warn("Keepass database locked");
-                    toast("KeePassXC database locked", "Unlock it, then press \"Connect to KeePass\" in KeepassMC settings");
+                    toast("keepassmc.toast.database_locked");
                     return;
                 }
 
@@ -66,12 +66,12 @@ public class KeepassConnection {
                 // on success propertyChange saves the keys. The user has about 5s to accept
                 KeepassmcClient.LOGGER.info("Keepass not associated, requesting association");
                 kpa.associate();
-                toast("Keepass association", "Accept the request in KeePassXC within 5 seconds");
+                toast("keepassmc.toast.association");
                 return;
             }
         }
 
-        toast("Keepass connected", "Have a nice game :D");
+        toast("keepassmc.toast.connected");
     }
 
     // public function to test if the connection is ok or not
@@ -97,11 +97,11 @@ public class KeepassConnection {
     public void notifyUnavailable() {
         if(kpa.isDatabaseLocked()) {
             KeepassmcClient.LOGGER.warn("Keepass closed or database locked");
-            toast("KeePassXC not ready", "Open and unlock it, then retry (or reconnect from KeepassMC settings)");
+            toast("keepassmc.toast.not_ready");
             return;
         }
         KeepassmcClient.LOGGER.warn("No connection to Keepass");
-        toast("No connection to Keepass", "Please open KeepassMC settings and perform a sync");
+        toast("keepassmc.toast.not_associated");
     }
 
     // get the password for the current server that the player is currently on
@@ -144,7 +144,7 @@ public class KeepassConnection {
     // Returns it, empty on error or rejection (the user is notified)
     public Optional<String> createPassword() {
         if(!generating.compareAndSet(false, true)) {
-            toast("KeepassMC busy", "A password generation is already in progress");
+            toast("keepassmc.toast.busy");
             return Optional.empty();
         }
         try {
@@ -152,7 +152,7 @@ public class KeepassConnection {
             Optional<String> pass = withPauseScreen(this::generateAndSave);
             if(pass.isEmpty()) {
                 KeepassmcClient.LOGGER.error("KeepassMC was unable to generate the password");
-                toast("KeepassMC Error", "KeepassMC was unable to generate the password");
+                toast("keepassmc.toast.generate_failed");
             }
             return pass;
         } finally {
@@ -244,16 +244,17 @@ public class KeepassConnection {
 
         if(Objects.isNull(server)) {
             KeepassmcClient.LOGGER.warn("Not in a multiplayer server");
-            toast("Not in a multiplayer server", "Please use this function to a multiplayer server");
+            toast("keepassmc.toast.not_multiplayer");
         }
         return Optional.ofNullable(server);
     }
 
-    public static void toast(String title, String description) {
+    // key of a toast in assets/keepassmc/lang: the text is "<key>.title" and "<key>.description"
+    public static void toast(String key) {
         Minecraft.getInstance().execute(() -> Minecraft.getInstance().gui.toastManager().addToast(
             new SystemToast(SystemToast.SystemToastId.PERIODIC_NOTIFICATION,
-                Component.nullToEmpty(title),
-                Component.nullToEmpty(description))));
+                Component.translatable(key + ".title"),
+                Component.translatable(key + ".description"))));
     }
 
 }

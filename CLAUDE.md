@@ -37,3 +37,4 @@ All logic lives in the `client` source set (`src/client/java`); `src/main` only 
 
 - New mixins must be listed in `src/client/resources/keepassmc.client.mixins.json`; accessor methods use the `keepassmc$` prefix.
 - `shortcut:` comments mark known limitations deliberately left in place.
+- User-facing text lives in `src/client/resources/assets/keepassmc/lang/en_us.json` and is shown with `Component.translatable(key)`: no literal text in code. `KeepassConnection.toast(key)` reads `<key>.title`/`<key>.description`; `@FabricAnnotationCommand.description` and `@GroupAnnotation.name` hold keys. Command names/usage and log messages stay in English in code.

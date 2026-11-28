@@ -90,7 +90,7 @@ public class AfterInitScreenEvents implements ScreenEvents.AfterInit {
         // the field would silently truncate it, registering a password different from the saved one
         if(inputs.stream().anyMatch(i -> password.length() > i.maxLength())) {
             KeepassmcClient.LOGGER.error("Password is longer than the dialog field");
-            KeepassConnection.toast("KeepassMC Error", "Password is longer than the server field allows");
+            KeepassConnection.toast("keepassmc.toast.password_too_long");
             return;
         }
 

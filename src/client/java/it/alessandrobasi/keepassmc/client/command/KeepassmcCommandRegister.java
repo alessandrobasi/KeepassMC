@@ -12,7 +12,7 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 
-@FabricAnnotationCommand(name="register", usage="[single|double]", description="Generate a password in KeePassXC and register (double: sends it twice)")
+@FabricAnnotationCommand(name="register", usage="[single|double]", description="keepassmc.command.register.description")
 public class KeepassmcCommandRegister implements KeepassmcFabricCommand {
 
     public LiteralArgumentBuilder<FabricClientCommandSource> init() {

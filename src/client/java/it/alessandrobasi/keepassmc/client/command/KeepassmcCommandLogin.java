@@ -11,7 +11,7 @@ import net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 
-@FabricAnnotationCommand(name="login", description="Log in with the password saved in KeePassXC")
+@FabricAnnotationCommand(name="login", description="keepassmc.command.login.description")
 public class KeepassmcCommandLogin implements KeepassmcFabricCommand {
 
     public LiteralArgumentBuilder<FabricClientCommandSource> init() {

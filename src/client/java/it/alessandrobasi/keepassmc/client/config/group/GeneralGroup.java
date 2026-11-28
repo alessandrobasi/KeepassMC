@@ -7,31 +7,32 @@ import it.alessandrobasi.keepassmc.client.config.Config;
 import it.alessandrobasi.keepassmc.client.config.category.CategoryAnnotation;
 import it.alessandrobasi.keepassmc.client.config.category.CategorySection;
 import it.alessandrobasi.keepassmc.client.keepass.KeepassConnection;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 
 @CategoryAnnotation(categoria = CategorySection.General)
-@GroupAnnotation(name = "Main settings", order = 0)
+@GroupAnnotation(name = "keepassmc.config.group.main", order = 0)
 public class GeneralGroup extends AbstGroup {
 
     public GeneralGroup() {
+        // colors in code, not in the lang file: translators only see the words
+        boolean connected = KeepassConnection.getInstance().isAvailable();
         options.add(LabelOption.create(
-            Component.nullToEmpty("KeePass Connection: %s \n"
-                .formatted(
-                    (KeepassConnection.getInstance().isAvailable()) ? "§aConnected§r": "§cNot connected§r"
-                )
-            )
+            Component.translatable("keepassmc.config.status", connected
+                ? Component.translatable("keepassmc.config.status.connected").withStyle(ChatFormatting.GREEN)
+                : Component.translatable("keepassmc.config.status.disconnected").withStyle(ChatFormatting.RED))
         ));
 
         options.add(ButtonOption.createBuilder()
-            .name(Component.nullToEmpty("Connect to KeePass"))
-            .description(OptionDescription.of(Component.nullToEmpty("")))
+            .name(Component.translatable("keepassmc.config.connect"))
+            .description(OptionDescription.of(Component.translatable("keepassmc.config.connect.description")))
             .action((yaclScreen, thisOption) -> KeepassConnection.getInstance().connect())
             .build()
         );
 
         options.add(Option.<Boolean>createBuilder()
-            .name(Component.nullToEmpty("Auto submit login/register dialogs"))
-            .description(OptionDescription.of(Component.nullToEmpty("After filling the password, press the confirm button of the server dialog automatically")))
+            .name(Component.translatable("keepassmc.config.auto_submit"))
+            .description(OptionDescription.of(Component.translatable("keepassmc.config.auto_submit.description")))
             .binding(
                 Config.HANDLER.defaults().autoSubmitDialog,
                 () -> Config.HANDLER.instance().autoSubmitDialog,
@@ -42,8 +43,8 @@ public class GeneralGroup extends AbstGroup {
         );
 
         options.add(Option.<String>createBuilder()
-            .name(Component.nullToEmpty("KeePass folder"))
-            .description(OptionDescription.of(Component.nullToEmpty("Folder where new passwords are saved, use / for subfolders (e.g. Games/Minecraft). Empty: KeePassXC default folder")))
+            .name(Component.translatable("keepassmc.config.keepass_group"))
+            .description(OptionDescription.of(Component.translatable("keepassmc.config.keepass_group.description")))
             .binding(
                 Config.HANDLER.defaults().keepassGroup,
                 () -> Config.HANDLER.instance().keepassGroup,
@@ -54,8 +55,8 @@ public class GeneralGroup extends AbstGroup {
         );
 
         lists.add(ListOption.<String>createBuilder()
-            .name(Component.nullToEmpty("Login commands"))
-            .description(OptionDescription.of(Component.nullToEmpty("Commands that, when shown in chat after joining, trigger the login (e.g. /login). The first one is used by /keepassmc login")))
+            .name(Component.translatable("keepassmc.config.login_commands"))
+            .description(OptionDescription.of(Component.translatable("keepassmc.config.login_commands.description")))
             .binding(
                 Config.HANDLER.defaults().loginCommand,
                 () -> Config.HANDLER.instance().loginCommand,
@@ -67,8 +68,8 @@ public class GeneralGroup extends AbstGroup {
         );
 
         lists.add(ListOption.<String>createBuilder()
-            .name(Component.nullToEmpty("Register commands"))
-            .description(OptionDescription.of(Component.nullToEmpty("Commands that, when shown in chat after joining, trigger the registration (e.g. /register). The first one is used by /keepassmc register")))
+            .name(Component.translatable("keepassmc.config.register_commands"))
+            .description(OptionDescription.of(Component.translatable("keepassmc.config.register_commands.description")))
             .binding(
                 Config.HANDLER.defaults().registerCommand,
                 () -> Config.HANDLER.instance().registerCommand,

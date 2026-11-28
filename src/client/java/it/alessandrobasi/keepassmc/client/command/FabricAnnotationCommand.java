@@ -15,6 +15,6 @@ public @interface FabricAnnotationCommand {
     /** Arguments shown in /keepassmc help after the name, e.g. "[single|double]". */
     String usage() default "";
 
-    /** One line shown in /keepassmc help. */
+    /** Lang key (assets/keepassmc/lang) of the line shown in /keepassmc help. */
     String description() default "";
 }
