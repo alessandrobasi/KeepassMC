@@ -14,6 +14,10 @@ It identify chat login/reigster command and newer DialogScreen login prompt.
 ## Supported Platforms
 KeepassMC is currently available for Fabric for 26.3, probably with some changes it can also be ported on other loaders.
 
+KeepassMC uses as dependecy:
+- Fabric API
+- Mod Menu
+- YetAnotherConfigLib
 
 ## Development
 I don't think this mod will be actively updated, or at least not on regular schedule. So expect this mod to broke on different version.
