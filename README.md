@@ -1,5 +1,8 @@
+# KeepassMC
+
 <div align="center">
 <img src="src/client/resources/assets/keepassmc/icon.png" width="300">
+<p style="font-size: smaller">(Image made by AI)</p>
 </div>
 
 
