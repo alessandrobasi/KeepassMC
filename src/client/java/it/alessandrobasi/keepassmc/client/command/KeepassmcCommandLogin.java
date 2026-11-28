@@ -27,10 +27,8 @@ public class KeepassmcCommandLogin implements KeepassmcFabricCommand {
         ClientPacketListener handler = Minecraft.getInstance().getConnection();
 
         // keepass calls block (access confirmation), keep them off the render thread
-        Thread thread = new Thread(() -> ChatReceiveMsgEvent.processLogin(handler,
-            ChatReceiveMsgEvent.defaultCommand(Config.HANDLER.instance().loginCommand, "login"), true));
-        thread.setDaemon(true);
-        thread.start();
+        Thread.ofPlatform().daemon().start(() -> ChatReceiveMsgEvent.processLogin(handler,
+            ChatReceiveMsgEvent.defaultCommand(Config.HANDLER.instance().loginCommand, "login"), true));
         return Command.SINGLE_SUCCESS;
     }
 }

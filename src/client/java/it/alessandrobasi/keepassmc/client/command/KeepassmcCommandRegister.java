@@ -38,11 +38,9 @@ public class KeepassmcCommandRegister implements KeepassmcFabricCommand {
         String command = ChatReceiveMsgEvent.defaultCommand(Config.HANDLER.instance().registerCommand, "register");
 
         // the password generator waits for the user, keep it off the render thread
-        Thread thread = new Thread(() -> KeepassConnection.getInstance().createPassword().ifPresent(pass ->
+        Thread.ofPlatform().daemon().start(() -> KeepassConnection.getInstance().createPassword().ifPresent(pass ->
             ChatReceiveMsgEvent.sendCommand(handler,
-                confirm ? "%s %s %s".formatted(command, pass, pass) : "%s %s".formatted(command, pass))));
-        thread.setDaemon(true);
-        thread.start();
+                confirm ? "%s %s %s".formatted(command, pass, pass) : "%s %s".formatted(command, pass))));
         return Command.SINGLE_SUCCESS;
     }
 }

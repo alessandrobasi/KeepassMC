@@ -41,38 +41,37 @@ public class KeepassConnection {
 
     // notify the user in case there are any problem with keepass integration
     public void connect() {
-        // already connected and associated, avoid opening a second pipe
-        if(isAvailable()) {
-            toast("Keepass connected", "Have a nice game :D");
-            return;
+        // already connected and associated: skip kpa.connect(), it would open a second pipe
+        if(!isAvailable()) {
+
+            // test is the proxy can connect to keepassXC
+            if(!kpa.connect()) {
+                KeepassmcClient.LOGGER.warn("Keepass not open");
+                toast("Keepass not started", "Please verify that KeePassXC is open");
+                return;
+            }
+
+            // still not available after connecting: the association saved from a previous session isn't usable
+            if(!isAvailable()) {
+
+                // a locked database also fails testAssociate: don't ask for a new association the user already gave
+                if(kpa.isDatabaseLocked()) {
+                    KeepassmcClient.LOGGER.warn("Keepass database locked");
+                    toast("KeePassXC database locked", "Unlock it, then press \"Connect to KeePass\" in KeepassMC settings");
+                    return;
+                }
+
+                // first time (or association removed in keepassxc): ask the user to accept the new client.
+                // associate() always returns false: the library reads the answer asynchronously (keepassxc issue #7099),
+                // on success propertyChange saves the keys. The user has about 5s to accept
+                KeepassmcClient.LOGGER.info("Keepass not associated, requesting association");
+                kpa.associate();
+                toast("Keepass association", "Accept the request in KeePassXC within 5 seconds");
+                return;
+            }
         }
 
-        // test is the proxy can connect to keepassXC
-        if(!kpa.connect()) {
-            KeepassmcClient.LOGGER.warn("Keepass not open");
-            toast("Keepass not started", "Please verify that KeePassXC is open");
-            return;
-        }
-
-        // association saved from a previous session is still valid
-        if(isAvailable()) {
-            toast("Keepass connected", "Have a nice game :D");
-            return;
-        }
-
-        // a locked database also fails testAssociate: don't ask for a new association the user already gave
-        if(kpa.isDatabaseLocked()) {
-            KeepassmcClient.LOGGER.warn("Keepass database locked");
-            toast("KeePassXC database locked", "Unlock it, then press \"Connect to KeePass\" in KeepassMC settings");
-            return;
-        }
-
-        // first time (or association removed in keepassxc): ask the user to accept the new client.
-        // associate() always returns false: the library reads the answer asynchronously (keepassxc issue #7099),
-        // on success propertyChange saves the keys. The user has about 5s to accept
-        KeepassmcClient.LOGGER.info("Keepass not associated, requesting association");
-        kpa.associate();
-        toast("Keepass association", "Accept the request in KeePassXC within 5 seconds");
+        toast("Keepass connected", "Have a nice game :D");
     }
 
     // public function to test if the connection is ok or not

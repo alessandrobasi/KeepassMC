@@ -64,9 +64,7 @@ public class AfterInitScreenEvents implements ScreenEvents.AfterInit {
             ServerJoinEvent.dialogHandled();
 
             // keepass calls block (the generator waits for the user), keep them off the render thread
-            Thread threadDialog = new Thread(() -> processDialog(screen, inputs));
-            threadDialog.setDaemon(true);
-            threadDialog.start();
+            Thread.ofPlatform().daemon().start(() -> processDialog(screen, inputs));
         }
     }
 

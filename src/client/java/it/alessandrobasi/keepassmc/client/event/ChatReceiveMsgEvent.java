@@ -41,7 +41,7 @@ public class ChatReceiveMsgEvent implements ClientReceiveMessageEvents.Game {
         assert handler != null;
 
         // keepass calls block (access confirmation, password generator), keep them off the render thread
-        Thread threadPasswordPrompt = new Thread(() -> {
+        Thread.ofPlatform().daemon().start(() -> {
 
             // one action per message: without this, a keepass error on the login read would fall through to register
             KeepassConnection kpc = KeepassConnection.getInstance();
@@ -57,9 +57,6 @@ public class ChatReceiveMsgEvent implements ClientReceiveMessageEvents.Game {
             if(registerIndex >= 0) processRegister(handler, msg_list, registerIndex, commandName(words.get(registerIndex)));
 
         });
-
-        threadPasswordPrompt.setDaemon(true);
-        threadPasswordPrompt.start();
 
     }
 
